@@ -58,6 +58,8 @@ tasks {
 
     val testJavaVersion = System.getProperty("test.java.version", "").toIntOrNull()
     withType<Test> {
+        classpath += files("src/test/resources/oolang-classes")
+
         if (testJavaVersion != null) {
             javaLauncher = javaToolchains.launcherFor {
                 languageVersion = JavaLanguageVersion.of(testJavaVersion)
