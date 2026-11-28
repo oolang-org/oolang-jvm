@@ -13,6 +13,7 @@ import org.oolang.ast.element.ClassBody;
 import org.oolang.ast.element.ElementModifier;
 import org.oolang.ast.element.RealElement;
 import org.oolang.ast.expression.ConstantExpression;
+import org.oolang.ast.expression.DelegateExpression;
 import org.oolang.ast.expression.Expression;
 import org.oolang.ast.expression.RealExpression;
 import org.oolang.ast.statement.CodeBlock;
@@ -117,6 +118,16 @@ public final class OolangCompiler {
 
         for (final var child : classBody.children) {
             switch (child.elementType) {
+                case PRIMARY_CONSTRUCTOR -> {
+                    // compared to a regular constructor, the primary constructor may declare properties
+                    for (final var constructorChild : child.children) {
+                        if (constructorChild instanceof RealElement parameterElement
+                                && (parameterElement.elementType == VAL || parameterElement.elementType == VAR)) {
+                            visitProperty(parameterElement, classBuilder);
+                        }
+                    }
+                    visitConstructor(child, classBuilder);
+                }
                 case CONSTRUCTOR -> visitConstructor(child, classBuilder);
                 case VAL, VAR -> visitProperty(child, classBuilder);
                 case FUN -> visitFunction(child, classBuilder);
@@ -132,14 +143,34 @@ public final class OolangCompiler {
         assert constructorElement != null;
         assert classBuilder != null;
 
-        classBuilder.withMethodBody(
+        final var paramDescs = new ArrayList<@NonNull ClassDesc>();
+        final var parameterInfos = new ArrayList<@NonNull MethodParameterInfo>();
+        for (final var constructorChild : constructorElement.children) {
+            if (constructorChild instanceof RealElement parameterElement
+                    && (parameterElement.elementType == PARAMETER
+                    || parameterElement.elementType == VAL
+                    || parameterElement.elementType == VAR)) {
+                paramDescs.add(computeType(parameterElement));
+                // We define name metadata info for each parameter in sequential order
+                assert parameterElement.identifier != null;
+                parameterInfos.add(MethodParameterInfo.of(Optional.of(parameterElement.identifier.identifier)));
+            }
+        }
+
+        classBuilder.withMethod(
                 ConstantDescs.INIT_NAME,
-                MethodTypeDesc.of(ConstantDescs.CD_void),
+                MethodTypeDesc.of(ConstantDescs.CD_void, paramDescs),
                 computeModifiers(constructorElement.modifiers, FINAL).getKey(),
-                codeBuilder ->
-                        // constructor code block is the last child
-                        visitConstructorCodeBlock((ConstructorCodeBlock) constructorElement.children.getLast(),
-                                codeBuilder)
+                methodBuilder -> {
+                    if (!parameterInfos.isEmpty()) {
+                        // Inject the attribute that holds parameters' names into the method metadata
+                        methodBuilder.with(MethodParametersAttribute.of(parameterInfos));
+                    }
+                    methodBuilder.withCode(codeBuilder ->
+                            // constructor code block is always the last child
+                            visitConstructorCodeBlock((ConstructorCodeBlock) constructorElement.children.getLast(),
+                                    codeBuilder));
+                }
         );
     }
 
@@ -293,6 +324,8 @@ public final class OolangCompiler {
         switch (expression) {
             case ConstantExpression constantExpression -> visitConstantExpression(constantExpression, codeBuilder);
             case RealExpression realExpression -> visitRealExpression(realExpression, codeBuilder);
+            case DelegateExpression delegateExpression -> visitExpression(delegateExpression.delegate, codeBuilder);
+            default -> throw new UnsupportedOperationException("Unknown Expression: " + expression.getClass());
         }
     }
 

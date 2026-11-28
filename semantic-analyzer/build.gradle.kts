@@ -16,9 +16,3 @@ dependencies {
 
     testFixturesImplementation("org.junit.jupiter:junit-jupiter-api:${catalogVersion("junit")}")
 }
-
-tasks {
-    withType<Test> {
-        classpath += files("src/test/resources/oolang-classes")
-    }
-}
