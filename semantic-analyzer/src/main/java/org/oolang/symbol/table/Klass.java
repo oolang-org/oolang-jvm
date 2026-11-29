@@ -6,14 +6,15 @@ package org.oolang.symbol.table;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.oolang.semantic.analyzer.impl.MatchingFunction;
 import org.oolang.symbol.table.BaseFunction.SimpleFunction;
 
 import java.lang.invoke.TypeDescriptor;
 import java.util.*;
 import java.util.concurrent.ConcurrentMap;
 
-import static org.oolang.symbol.table.SemanticAnalysisUtils.compatibleParameters;
-import static org.oolang.symbol.table.SemanticAnalysisUtils.hasAssignableParent;
+import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.compatibleParameters;
+import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.hasAssignableParent;
 
 @SuppressWarnings("preview")
 public sealed abstract class Klass implements TypeDescriptor.OfField<Klass>, ActualType
@@ -190,75 +191,75 @@ public sealed abstract class Klass implements TypeDescriptor.OfField<Klass>, Act
         return null;
     }
 
-    public final @Nullable Function accessibleFunction(final @NonNull String name,
-                                                       final @NonNull List<@NonNull ActualType> parameterTypes,
-                                                       final boolean includeProtected,
-                                                       final boolean includePrivate,
-                                                       final byte access) {
+    public final @Nullable MatchingFunction accessibleFunction(final @NonNull String name,
+                                                               final @NonNull CallParametersResolver callParametersResolver,
+                                                               final boolean includeProtected,
+                                                               final boolean includePrivate,
+                                                               final byte access) {
         assert name != null;
-        assert parameterTypes != null;
+        assert callParametersResolver != null;
 
         // try read in current class
-        var function = accessibleFunction(name, parameterTypes, includeProtected, includePrivate, access,
+        var matchingFunction = accessibleFunction(name, callParametersResolver, includeProtected, includePrivate, access,
                 this);
-        if (function != null) {
-            return function;
+        if (matchingFunction != null) {
+            return matchingFunction;
         }
 
         // Try all superclasses, then all superinterfaces
         for (final var superKlass : allSuperKlasses()) {
-            function = accessibleFunction(name, parameterTypes, includeProtected, false, access,
+            matchingFunction = accessibleFunction(name, callParametersResolver, includeProtected, false, access,
                     TypeResolver.getKlassFromType(superKlass));
-            if (function != null) {
-                return function;
+            if (matchingFunction != null) {
+                return matchingFunction;
             }
         }
         for (final var superInterface : allInterfaces()) {
-            function = accessibleFunction(name, parameterTypes, includeProtected, false, access,
+            matchingFunction = accessibleFunction(name, callParametersResolver, includeProtected, false, access,
                     TypeResolver.getKlassFromType(superInterface));
-            if (function != null) {
-                return function;
+            if (matchingFunction != null) {
+                return matchingFunction;
             }
         }
         return null;
     }
 
-    private @Nullable Function accessibleFunction(final @NonNull String name,
-                                                  final @NonNull List<@NonNull ActualType> parameterTypes,
-                                                  final boolean includeProtected,
-                                                  final boolean includePrivate,
-                                                  final byte access,
-                                                  final @NonNull Klass klass) {
+    private @Nullable MatchingFunction accessibleFunction(final @NonNull String name,
+                                                          final @NonNull CallParametersResolver callParametersResolver,
+                                                          final boolean includeProtected,
+                                                          final boolean includePrivate,
+                                                          final byte access,
+                                                          final @NonNull Klass klass) {
         assert name != null;
-        assert parameterTypes != null;
+        assert callParametersResolver != null;
         assert klass != null;
 
         // search limits = funName / funName0. There may be several functions with the same name.
         final var searchFunctionFrom = new SimpleFunction(name);
         final var searchFunctionTo = new BaseFunction.SimpleFunction(name + "0");
-        Function function = null;
+        MatchingFunction matchingFunction = null;
         // search for instance function first
         if ((access & ACCESS_INSTANCE) == ACCESS_INSTANCE) {
-            function = accessibleFunction(searchFunctionFrom, searchFunctionTo, parameterTypes,
+            matchingFunction = accessibleFunction(searchFunctionFrom, searchFunctionTo, callParametersResolver,
                     includeProtected, includePrivate, klass.functions().instanceFunctions, klass.packageName());
         }
-        if (function == null && (access & ACCESS_STATIC) == ACCESS_STATIC) {
-            function = accessibleFunction(searchFunctionFrom, searchFunctionTo, parameterTypes,
+        if (matchingFunction == null && (access & ACCESS_STATIC) == ACCESS_STATIC) {
+            matchingFunction = accessibleFunction(searchFunctionFrom, searchFunctionTo, callParametersResolver,
                     includeProtected, includePrivate, klass.functions().staticFunctions, klass.packageName());
         }
-        return function;
+        return matchingFunction;
     }
 
-    private @Nullable Function accessibleFunction(final @NonNull SimpleFunction searchFunctionFrom,
-                                                  final @NonNull SimpleFunction searchFunctionTo,
-                                                  final @NonNull List<@NonNull ActualType> parameterTypes,
-                                                  final boolean includeProtected,
-                                                  final boolean includePrivate,
-                                                  final @NonNull SortedSet<@NonNull BaseFunction> klassFunctions,
-                                                  final @NonNull String klassPackageName) {
+    private @Nullable MatchingFunction accessibleFunction(final @NonNull SimpleFunction searchFunctionFrom,
+                                                          final @NonNull SimpleFunction searchFunctionTo,
+                                                          final @NonNull CallParametersResolver callParametersResolver,
+                                                          final boolean includeProtected,
+                                                          final boolean includePrivate,
+                                                          final @NonNull SortedSet<@NonNull BaseFunction> klassFunctions,
+                                                          final @NonNull String klassPackageName) {
         assert searchFunctionFrom != null;
         assert searchFunctionTo != null;
-        assert parameterTypes != null;
+        assert callParametersResolver != null;
         assert klassFunctions != null;
         assert klassPackageName != null;
 
@@ -267,30 +268,41 @@ public sealed abstract class Klass implements TypeDescriptor.OfField<Klass>, Act
             final var candidateFunction = (Function) candidateBaseFunction;
             switch (candidateFunction.visibility()) {
                 case PUBLIC -> {
-                    if (compatibleParameters(candidateFunction, parameterTypes)) {
-                        return candidateFunction;
+                    final var matchingFunction = compatibleParameters(candidateFunction, callParametersResolver);
+                    if (matchingFunction != null) {
+                        return matchingFunction;
                     }
                 }
                 case PRIVATE -> {
-                    if (includePrivate && compatibleParameters(candidateFunction, parameterTypes)) {
-                        return candidateFunction;
+                    if (includePrivate) {
+                        final var matchingFunction = compatibleParameters(candidateFunction, callParametersResolver);
+                        if (matchingFunction != null) {
+                            return matchingFunction;
+                        }
                     }
                 }
                 case JAVA_PACKAGE_PRIVATE -> {
-                    if (this.packageName().equals(klassPackageName) // within the same package
-                            && compatibleParameters(candidateFunction, parameterTypes)) {
-                        return candidateFunction;
+                    if (this.packageName().equals(klassPackageName)) { // within the same package
+                        final var matchingFunction = compatibleParameters(candidateFunction, callParametersResolver);
+                        if (matchingFunction != null) {
+                            return matchingFunction;
+                        }
                     }
                 }
                 case JAVA_PROTECTED -> {
-                    if ((includeProtected || /*within the same package*/ this.packageName().equals(klassPackageName))
-                            && compatibleParameters(candidateFunction, parameterTypes)) {
-                        return candidateFunction;
+                    if ((includeProtected || /*within the same package*/ this.packageName().equals(klassPackageName))) {
+                        final var matchingFunction = compatibleParameters(candidateFunction, callParametersResolver);
+                        if (matchingFunction != null) {
+                            return matchingFunction;
+                        }
                     }
                 }
                 case OOLANG_PROTECTED -> {
-                    if (includeProtected && compatibleParameters(candidateFunction, parameterTypes)) {
-                        return candidateFunction;
+                    if (includeProtected) {
+                        final var matchingFunction = compatibleParameters(candidateFunction, callParametersResolver);
+                        if (matchingFunction != null) {
+                            return matchingFunction;
+                        }
                     }
                 }
             }

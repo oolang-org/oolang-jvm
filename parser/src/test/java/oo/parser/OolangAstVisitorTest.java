@@ -483,6 +483,8 @@ public class OolangAstVisitorTest {
         assertThat(funCall.parent).isEqualTo(chainable);
         assertThat(funCall.content()).hasSize(1);
         var funCallParam = (RealExpression) funCall.content().getFirst();
+        assertThat(funCallParam.expressionType).isEqualTo(FUN_CALL_PARAMETER);
+        assertThat(funCallParam.identifiers).isEmpty();
         assertThat(funCallParam.description()).isEqualTo("Expression(fun_call_parameter)");
         assertThat(funCallParam.content()).hasSize(1);
         var funCallParamString = (ConstantExpression) funCallParam.content().getFirst();
@@ -493,9 +495,8 @@ public class OolangAstVisitorTest {
     private @NonNull CodeBlock verifyMainUntilCodeBlock(AstFile astFile) {
         verifyPackage(astFile);
         var root = verifyUntilClassBody(astFile);
-        var classBody = (ClassBody) root.children.getFirst();
-        assertThat(classBody.content()).hasSize(1);
-        var funDeclaration = (RealElement) classBody.content().getFirst();
+        var classBody = (ClassBody) root.children.getLast();
+        var funDeclaration = (RealElement) classBody.content().getLast();
         assertThat(funDeclaration.description()).isEqualTo("Element(fun main)");
         assertThat(funDeclaration.elementType).isEqualTo(FUN);
         assertThat(funDeclaration.identifier).isNotNull();
@@ -752,6 +753,122 @@ public class OolangAstVisitorTest {
         assertThat(funCallParamVarOrPropAccess.expressionType).isEqualTo(VARIABLE_OR_PROP_ACCESS);
         assertThat(funCallParamVarOrPropAccess.parent).isEqualTo(funCallParamChainable);
         assertThat(funCallParamVarOrPropAccess.content()).isEmpty();
+
+        print(astFile);
+    }
+
+    @Test
+    public void parseClassWithMainFunctionAndNamedConstructorAndInstancePropertyUsage() {
+        var astFile = astForCode("""
+                package com.example
+                class Example(private val world: String, private val hello: String) {
+                static fun main(args: Array<String>) {
+                val oolangInstance = new Example(hello = "Hello, ", world = "World!")
+                System.out.println(oolangInstance.hello + oolangInstance.world)
+                }
+                }""");
+        verifyPackage(astFile);
+        var root = verifyUntilClassBody(astFile);
+        var classBody = (ClassBody) root.children.getFirst();
+        assertThat(classBody.children).hasSize(2);
+
+        var constructor = classBody.children.getFirst();
+        assertThat(constructor.elementType).isEqualTo(PRIMARY_CONSTRUCTOR);
+        assertThat(constructor.identifier).isNotNull();
+        assertThat(constructor.identifier.identifier).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(constructor.children).hasSize(3);
+        var constructorParam1 = (RealElement) constructor.children.get(0);
+        assertThat(constructorParam1.elementType).isEqualTo(VAL);
+        assertThat(constructorParam1.description()).isEqualTo("Element(val world:String)");
+        var constructorParam2 = (RealElement) constructor.children.get(1);
+        assertThat(constructorParam2.elementType).isEqualTo(VAL);
+        assertThat(constructorParam2.description()).isEqualTo("Element(val hello:String)");
+        assertThat(constructor.children.get(2)).isInstanceOf(ConstructorCodeBlock.class);
+
+        var mainCodeBlock = verifyMainUntilCodeBlock(astFile);
+        assertThat(mainCodeBlock.statements).hasSize(2);
+
+        var variableDeclarationStatement = mainCodeBlock.statements.getFirst();
+        assertThat(variableDeclarationStatement.description()).isEqualTo("Statement(declaration)");
+        assertThat(variableDeclarationStatement.content()).hasSize(1);
+
+        var variable = (RealElement) variableDeclarationStatement.content().getFirst();
+        assertThat(variable.elementType).isEqualTo(VAL);
+        assertThat(variable.modifiers).isEmpty();
+        assertThat(variable.identifier).isNotNull();
+        assertThat(variable.identifier.identifier).isEqualTo("oolangInstance");
+        assertThat(variable.type).isNull();
+        assertThat(variable.children).hasSize(1);
+        var propertyInit = (RealElement) variable.children.getFirst();
+        assertThat(propertyInit.elementType).isEqualTo(PROPERTY_INITIALIZER);
+
+        var propertyExpression = (RealExpression) propertyInit.children.getFirst();
+        assertThat(propertyExpression.expressionType).isEqualTo(CHAINABLE);
+        assertThat(propertyExpression.content()).hasSize(1);
+
+        var propertyValueExpression = (RealExpression) propertyExpression.content().getFirst();
+        assertThat(propertyValueExpression.expressionType).isEqualTo(FUN_CALL);
+        assertThat(propertyValueExpression.content()).hasSize(2);
+
+        var constructorCallParam1Expression = (RealExpression) propertyValueExpression.content().getFirst();
+        assertThat(constructorCallParam1Expression.expressionType).isEqualTo(FUN_CALL_PARAMETER);
+        assertThat(constructorCallParam1Expression.identifiers).hasSize(1);
+        assertThat(constructorCallParam1Expression.identifiers.getFirst().identifier).isEqualTo("hello");
+        assertThat(constructorCallParam1Expression.content()).hasSize(1);
+
+        var constructorCallParam1Expression2 = (ConstantExpression) constructorCallParam1Expression.content().getFirst();
+        assertThat(constructorCallParam1Expression2.description()).isEqualTo("ConstantExpression(\"Hello, \")");
+
+        var constructorCallParam2Expression = (RealExpression) propertyValueExpression.content().getLast();
+        assertThat(constructorCallParam2Expression.expressionType).isEqualTo(FUN_CALL_PARAMETER);
+        assertThat(constructorCallParam2Expression.identifiers).hasSize(1);
+        assertThat(constructorCallParam2Expression.identifiers.getFirst().identifier).isEqualTo("world");
+        assertThat(constructorCallParam2Expression.content()).hasSize(1);
+
+        var constructorCallParam2Expression2 = (ConstantExpression) constructorCallParam2Expression.content().getFirst();
+        assertThat(constructorCallParam2Expression2.description()).isEqualTo("ConstantExpression(\"World!\")");
+
+        var statement = mainCodeBlock.statements.getLast();
+        assertThat(statement.description()).isEqualTo("Statement(expression)");
+        assertThat(statement.content()).hasSize(1);
+        var chainable = (RealExpression) statement.children.getFirst();
+        assertThat(chainable.description()).isEqualTo("Expression(chainable)");
+        assertThat(chainable.expressionType).isEqualTo(CHAINABLE);
+        assertThat(chainable.content()).hasSize(1);
+        var funCall = (RealExpression) chainable.content().getFirst();
+        assertThat(funCall.description()).isEqualTo("Expression(fun_call System.out.println)");
+        assertThat(funCall.expressionType).isEqualTo(FUN_CALL);
+        assertThat(funCall.parent).isEqualTo(chainable);
+        assertThat(funCall.content()).hasSize(1);
+        var funCallParam = (RealExpression) funCall.content().getFirst();
+        assertThat(funCallParam.description()).isEqualTo("Expression(fun_call_parameter)");
+        assertThat(funCallParam.content()).hasSize(1);
+        var funCallParamAdd = (RealExpression) funCallParam.content().getFirst();
+        assertThat(funCallParamAdd.description()).isEqualTo("Expression(add)");
+        assertThat(funCallParamAdd.expressionType).isEqualTo(ADD);
+        assertThat(funCallParamAdd.content()).hasSize(2);
+
+        var funCallParamChainable1 = (RealExpression) funCallParamAdd.content().getFirst();
+        assertThat(funCallParamChainable1.description()).isEqualTo("Expression(chainable)");
+        assertThat(funCallParamChainable1.expressionType).isEqualTo(CHAINABLE);
+        assertThat(funCallParamChainable1.content()).hasSize(1);
+        var funCallParamProperty1 = (RealExpression) funCallParamChainable1.content().getFirst();
+        assertThat(funCallParamProperty1.description())
+                .isEqualTo("Expression(variable_or_prop_access oolangInstance.hello)");
+        assertThat(funCallParamProperty1.expressionType).isEqualTo(VARIABLE_OR_PROP_ACCESS);
+        assertThat(funCallParamProperty1.parent).isEqualTo(funCallParamChainable1);
+        assertThat(funCallParamProperty1.content()).isEmpty();
+
+        var funCallParamChainable2 = (RealExpression) funCallParamAdd.content().getLast();
+        assertThat(funCallParamChainable2.description()).isEqualTo("Expression(chainable)");
+        assertThat(funCallParamChainable2.expressionType).isEqualTo(CHAINABLE);
+        assertThat(funCallParamChainable2.content()).hasSize(1);
+        var funCallParamProperty2 = (RealExpression) funCallParamChainable2.content().getFirst();
+        assertThat(funCallParamProperty2.description())
+                .isEqualTo("Expression(variable_or_prop_access oolangInstance.world)");
+        assertThat(funCallParamProperty2.expressionType).isEqualTo(VARIABLE_OR_PROP_ACCESS);
+        assertThat(funCallParamProperty2.parent).isEqualTo(funCallParamChainable2);
+        assertThat(funCallParamProperty2.content()).isEmpty();
 
         print(astFile);
     }
