@@ -21,6 +21,9 @@ import org.oolang.ast.statement.CodeBlock;
 import org.oolang.ast.statement.ConstructorCodeBlock;
 import org.oolang.ast.statement.RealStatement;
 import org.oolang.semantic.analyzer.impl.AlreadyVisitedExpression;
+import org.oolang.semantic.analyzer.impl.MatchingFunction;
+import org.oolang.semantic.analyzer.impl.Scopes;
+import org.oolang.semantic.analyzer.impl.Variable;
 import org.oolang.symbol.table.*;
 
 import java.lang.constant.ConstantDescs;
@@ -32,8 +35,8 @@ import static org.oolang.ast.element.RealElement.ElementType.*;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.*;
 import static org.oolang.ast.statement.RealStatement.StatementType.ASSIGNMENT;
 import static org.oolang.ast.statement.RealStatement.StatementType.RETURN;
+import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.*;
 import static org.oolang.symbol.table.Klass.*;
-import static org.oolang.symbol.table.SemanticAnalysisUtils.*;
 import static org.oolang.symbol.table.TypeResolver.*;
 import static org.oolang.symbol.table.Visibility.PRIVATE;
 
@@ -727,49 +730,45 @@ public final class OolangSemanticAnalyzer {
                     funCallExpression, scopes, currentKlass, applicableKlass, false);
         }
 
-        // resolve the function to call and its parameters
-        final var funParameters = new ArrayList<@NonNull ActualType>();
-        for (final var rawFunChild : funCallExpression.children) {
-            if (rawFunChild instanceof RealExpression funChild && funChild.expressionType == FUN_CALL_PARAMETER) {
-                if (!funChild.identifiers.isEmpty()) {
-                    throw new UnsupportedOperationException("Resolution of named parameter not implemented yet");
-                }
-                funParameters.add(visitFunCallParameter(funChild, scopes, currentKlass));
-            }
-        }
-
+        // resolve the function to call based on name and parameters
         final var funName = funCallExpression.identifiers.getFirst().identifier;
-        final Klass callerKlass;
-        Function function;
+        final var callParametersResolver = visitFunCallParameters(funCallExpression.children, scopes, currentKlass);
 
+        final Klass callerKlass;
+        MatchingFunction matchingFunction;
         if (caller == null) {
             callerKlass = currentKlass;
 
             // 1) first identifier may refer to a function from the current scope
-            function = scopes.resolveFunction(funName, funParameters);
-            if (function == null) {
+            matchingFunction = scopes.resolveFunction(funName, callParametersResolver);
+            if (matchingFunction == null) {
                 // 2) else, first identifier may refer to a function from a parent
-                function = callerKlass.accessibleFunction(funName, funParameters,
+                matchingFunction = callerKlass.accessibleFunction(funName, callParametersResolver,
                         /* includeProtected */ true,
                         /* includePrivate */ true,
                         /* access */ ACCESS_BOTH);
             }
-            if (function != null && !function.isStatic()) {
+            if (matchingFunction != null && !matchingFunction.function().isStatic()) {
                 loadThis(funCallExpression, scopes);
             }
         } else {
             callerKlass = caller.klass;
-            function = callerKlass.accessibleFunction(funName, funParameters,
+            matchingFunction = callerKlass.accessibleFunction(funName, callParametersResolver,
                     /* includeProtected */ canAccessProtected(callerKlass, currentKlass),
                     /* includePrivate */ callerKlass == currentKlass,
                     /* access */ caller.isStatic ? ACCESS_STATIC : ACCESS_INSTANCE);
         }
 
-        if (function == null) {
+        if (matchingFunction == null) {
             throw new OolangSemanticException("Could not resolve function '" + funName +
                     "' from class " + callerKlass.descriptorString());
         }
 
+        if (matchingFunction.usedIndexes() != null) {
+            reorderFunCallParameters(funCallExpression.children, matchingFunction.usedIndexes());
+        }
+
+        final var function = matchingFunction.function();
         funCallExpression.invocation = functionInvocation(callerKlass, function);
         funCallExpression.ownerDescriptorString = function.declaringKlass.descriptorString();
         funCallExpression.descriptorString(function.descriptorString());
@@ -777,15 +776,67 @@ public final class OolangSemanticAnalyzer {
         return function.type();
     }
 
-    private static @NonNull ActualType visitFunCallParameter(final @NonNull RealExpression funChild,
-                                                             final @NonNull Scopes scopes,
-                                                             final @NonNull OolangKlass currentKlass) {
-        assert funChild != null;
+    private static @NonNull CallParametersResolver visitFunCallParameters(
+            final @NonNull List<@NonNull Expression> funCallChildren,
+            final @NonNull Scopes scopes,
+            final @NonNull OolangKlass currentKlass
+    ) {
+        assert funCallChildren != null;
         assert scopes != null;
         assert currentKlass != null;
 
-        // resolve fun parameter expression
-        return visitExpression(funChild.children.getFirst(), scopes, currentKlass, null);
+        if (funCallChildren.isEmpty()) {
+            return CallParametersResolver.EMPTY;
+        }
+
+        final var callParamTypes = new ArrayList<@NonNull ActualType>();
+        Map<@NonNull String, @NonNull Integer> namedCallParameterIndexes = null;
+        for (final var rawFunChild : funCallChildren) {
+            if (rawFunChild instanceof RealExpression funChild && funChild.expressionType == FUN_CALL_PARAMETER) {
+                if (!funChild.identifiers.isEmpty()) {
+                    assert funChild.identifiers.size() == 1; // named parameter is a single identifier
+
+                    if (namedCallParameterIndexes == null) {
+                        namedCallParameterIndexes = new HashMap<>();
+                    }
+                    namedCallParameterIndexes.put(funChild.identifiers.getFirst().identifier, callParamTypes.size());
+                }
+                // resolve fun parameter expression
+                callParamTypes.add(visitExpression(funChild.children.getFirst(), scopes, currentKlass,
+                        null));
+            }
+        }
+        return new CallParametersResolver(callParamTypes, namedCallParameterIndexes);
+    }
+
+    private static void reorderFunCallParameters(final @NonNull List<@NonNull Expression> funCallChildren,
+                                                 final @NonNull List<@NonNull Integer> usedIndexes) {
+        assert funCallChildren != null;
+        assert !funCallChildren.isEmpty();
+        assert usedIndexes != null;
+        assert !usedIndexes.isEmpty();
+
+
+        List<@NonNull Expression> parameters = null;
+        var firstParamIndex = 0;
+        for (var i = 0; i < funCallChildren.size(); i++) {
+            final var rawFunChild = funCallChildren.get(i);
+            if (rawFunChild instanceof RealExpression funChild && funChild.expressionType == FUN_CALL_PARAMETER) {
+                // we stop at first parameter, then do a copy of the sub-list of x elements,
+                // where x is the number of parameters
+                parameters = List.copyOf(funCallChildren.subList(i, i + usedIndexes.size()));
+                firstParamIndex = i;
+                break;
+            }
+        }
+
+        assert parameters != null;
+
+        // replace the parameters in their positional order
+        for (var i = 0; i < usedIndexes.size(); i++) {
+            final int targetIndex = usedIndexes.get(i);
+            funCallChildren.set(firstParamIndex + targetIndex, parameters.get(i));
+        }
     }
 
     private static @NonNull Caller visitVariableOrPropAccessChain(final @NonNull RealExpression expression,

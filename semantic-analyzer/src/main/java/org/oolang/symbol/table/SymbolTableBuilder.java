@@ -28,7 +28,7 @@ import static org.oolang.ast.element.RealElement.ElementType.*;
 import static org.oolang.ast.expression.ExpressionUtils.addExpressionToChain;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.CHAINABLE;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.VARIABLE_OR_PROP_ACCESS;
-import static org.oolang.symbol.table.SemanticAnalysisUtils.propAssignment;
+import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.propAssignment;
 import static org.oolang.symbol.table.TypeResolver.VOID_KLASS;
 
 public final class SymbolTableBuilder {

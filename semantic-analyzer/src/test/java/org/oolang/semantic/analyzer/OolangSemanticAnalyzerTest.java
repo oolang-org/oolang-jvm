@@ -1690,158 +1690,7 @@ public class OolangSemanticAnalyzerTest {
                 }
                 }""");
 
-        var root = astFile.rootElements.getFirst();
-        var classBody = (ClassBody) root.children.getFirst();
-
-        // we do not check everything this time, full verification is done in previous tests
-        var funDeclaration = classBody.children.getLast();
-        var codeBlock = (CodeBlock) funDeclaration.children.getLast();
-
-        // statement 1: `val oolangInstance = new OolangPrimaryConstructor2("Hello, ", "World!")`
-        var statement = codeBlock.statements.get(0);
-
-        var chainable = (RealExpression) statement.children.getFirst();
-        assertThat(chainable.expressionType).isEqualTo(CHAINABLE);
-        assertThat(chainable.children).hasSize(2);
-
-        var variableStoreChainable = (RealExpression) chainable.children.getFirst();
-        assertThat(variableStoreChainable.expressionType).isEqualTo(CHAINABLE);
-        assertThat(variableStoreChainable.content()).hasSize(2);
-
-        var variableValueNew = (RealExpression) variableStoreChainable.content().get(0);
-        assertThat(variableValueNew.expressionType).isEqualTo(NEW);
-        assertThat(variableValueNew.parent).isEqualTo(variableStoreChainable);
-        assertThat(variableValueNew.descriptorString())
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-
-        var variableValueInstantiation = (RealExpression) variableStoreChainable.content().get(1);
-        assertThat(variableValueInstantiation.expressionType).isEqualTo(FUN_CALL);
-        assertThat(variableValueInstantiation.parent).isEqualTo(variableStoreChainable);
-        assertThat(variableValueInstantiation.type).isNotNull();
-        assertThat(variableValueInstantiation.type.description())
-                .isEqualTo("Type(OolangPrimaryConstructor)");
-        assertThat(variableValueInstantiation.invocation).isEqualTo(INVOKE_SPECIAL);
-        assertThat(variableValueInstantiation.ownerDescriptorString)
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-        assertThat(variableValueInstantiation.identifiers).hasSize(1);
-        assertThat(variableValueInstantiation.identifiers.getFirst().identifier).isEqualTo(ConstantDescs.INIT_NAME);
-        assertThat(variableValueInstantiation.descriptorString())
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-        assertThat(variableValueInstantiation.typeDescriptorString)
-                .isEqualTo("(Ljava/lang/String;Ljava/lang/String;)V");
-        assertThat(variableValueInstantiation.content()).hasSize(2);
-
-        var param1 = (RealExpression) variableValueInstantiation.content().getFirst();
-        assertThat(param1.expressionType).isEqualTo(FUN_CALL_PARAMETER);
-        assertThat(param1.content()).hasSize(1);
-
-        var param1Value = (ConstantExpression) param1.content().getFirst();
-        assertThat(param1Value.value).isEqualTo("Hello, ");
-        assertThat(param1Value.descriptorString()).isEqualTo("Ljava/lang/String;");
-
-        var param2 = (RealExpression) variableValueInstantiation.content().getLast();
-        assertThat(param2.expressionType).isEqualTo(FUN_CALL_PARAMETER);
-        assertThat(param2.content()).hasSize(1);
-
-        var param2Value = (ConstantExpression) param2.content().getFirst();
-        assertThat(param2Value.value).isEqualTo("World!");
-        assertThat(param2Value.descriptorString()).isEqualTo("Ljava/lang/String;");
-
-        var variableStore = (RealExpression) chainable.children.getLast();
-        assertThat(variableStore.expressionType).isEqualTo(VARIABLE_STORE);
-        assertThat(variableStore.invocation).isNull();
-        assertThat(variableStore.identifiers).hasSize(1);
-        assertThat(variableStore.identifiers.getFirst().identifier).isEqualTo("oolangInstance");
-        assertThat(variableStore.slot).isEqualTo(0);
-        assertThat(variableStore.descriptorString()).isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-        assertThat(variableStore.children).isEmpty();
-
-        // statement 2: `System.out.println(oolangInstance.hello + oolangInstance.world)`
-        statement = codeBlock.statements.get(1);
-
-        var funCallParamChainable1 = (RealExpression) statement.children.getFirst();
-        assertThat(funCallParamChainable1.expressionType).isEqualTo(CHAINABLE);
-        assertThat(funCallParamChainable1.content()).hasSize(2);
-
-        var propAccess = (RealExpression) funCallParamChainable1.children.getFirst();
-        assertThat(propAccess.expressionType).isEqualTo(PROP_ACCESS);
-        assertThat(propAccess.invocation).isEqualTo(GET_STATIC);
-        assertThat(propAccess.ownerDescriptorString).isEqualTo("Ljava/lang/System;");
-        assertThat(propAccess.identifiers).hasSize(1);
-        assertThat(propAccess.identifiers.getFirst().identifier).isEqualTo("out");
-        assertThat(propAccess.descriptorString()).isEqualTo("Ljava/io/PrintStream;");
-        assertThat(propAccess.children).isEmpty();
-
-        var funCall = (RealExpression) funCallParamChainable1.children.getLast();
-        assertThat(funCall.expressionType).isEqualTo(FUN_CALL);
-        assertThat(funCall.invocation).isEqualTo(INVOKE_VIRTUAL);
-        assertThat(funCall.ownerDescriptorString).isEqualTo("Ljava/io/PrintStream;");
-        assertThat(funCall.identifiers).hasSize(1);
-        assertThat(funCall.identifiers.getFirst().identifier).isEqualTo("println");
-        assertThat(funCall.descriptorString()).isEqualTo("V");
-        assertThat(funCall.typeDescriptorString).isEqualTo("(Ljava/lang/String;)V");
-        assertThat(funCall.children).hasSize(1);
-
-        var funCallParam = (RealExpression) funCall.children.getFirst();
-        assertThat(funCallParam.expressionType).isEqualTo(FUN_CALL_PARAMETER);
-        assertThat(funCallParam.ownerDescriptorString).isNull();
-        assertThat(funCallParam.identifiers).isEmpty();
-        assertThat(funCallParam.typeDescriptorString).isNull();
-        assertThat(funCallParam.children).hasSize(1);
-
-        var funCallParamFunPropAccess = (RealExpression) funCallParam.content().getFirst();
-        assertThat(funCallParamFunPropAccess.description()).isEqualTo("Expression(add)");
-        assertThat(funCallParamFunPropAccess.expressionType).isEqualTo(ADD);
-        assertThat(funCallParamFunPropAccess.ownerDescriptorString).isNull();
-        assertThat(funCallParamFunPropAccess.descriptorString()).isEqualTo("Ljava/lang/String;");
-        assertThat(funCallParamFunPropAccess.content()).hasSize(2);
-
-        var funCallParamChainable11 = (RealExpression) funCallParamFunPropAccess.content().getFirst();
-        assertThat(funCallParamChainable11.description()).isEqualTo("Expression(chainable)");
-        assertThat(funCallParamChainable11.expressionType).isEqualTo(CHAINABLE);
-        assertThat(funCallParamChainable11.content()).hasSize(2);
-
-        var loadVariable11 = (RealExpression) funCallParamChainable11.content().getFirst();
-        assertThat(loadVariable11.expressionType).isEqualTo(LOAD);
-        assertThat(loadVariable11.description()).isEqualTo("Expression(load oolangInstance)");
-        assertThat(loadVariable11.descriptorString()).isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-        assertThat(loadVariable11.slot).isEqualTo(0);
-        assertThat(loadVariable11.content()).isEmpty();
-
-        var funCallParamFunPropAccess12 = (RealExpression) funCallParamChainable11.content().getLast();
-        assertThat(funCallParamFunPropAccess12.expressionType).isEqualTo(FUN_CALL);
-        assertThat(funCallParamFunPropAccess12.invocation).isEqualTo(INVOKE_VIRTUAL);
-        assertThat(funCallParamFunPropAccess12.ownerDescriptorString)
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-        assertThat(funCallParamFunPropAccess12.identifiers).hasSize(1);
-        assertThat(funCallParamFunPropAccess12.identifiers.getFirst().identifier).isEqualTo("hello");
-        assertThat(funCallParamFunPropAccess12.descriptorString()).isEqualTo("Ljava/lang/String;");
-        assertThat(funCallParamFunPropAccess12.typeDescriptorString).isEqualTo("()Ljava/lang/String;");
-        assertThat(funCallParamFunPropAccess12.children).isEmpty();
-
-        var funCallParamChainable21 = (RealExpression) funCallParamFunPropAccess.content().getLast();
-        assertThat(funCallParamChainable21.description()).isEqualTo("Expression(chainable)");
-        assertThat(funCallParamChainable21.expressionType).isEqualTo(CHAINABLE);
-        assertThat(funCallParamChainable21.content()).hasSize(2);
-
-        var loadVariable21 = (RealExpression) funCallParamChainable21.content().getFirst();
-        assertThat(loadVariable21.expressionType).isEqualTo(LOAD);
-        assertThat(loadVariable21.description()).isEqualTo("Expression(load oolangInstance)");
-        assertThat(loadVariable21.descriptorString()).isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-        assertThat(loadVariable21.slot).isEqualTo(0);
-        assertThat(loadVariable21.content()).isEmpty();
-
-        var funCallParamFunPropAccess22 = (RealExpression) funCallParamChainable21.content().getLast();
-        assertThat(funCallParamFunPropAccess22.expressionType).isEqualTo(FUN_CALL);
-        assertThat(funCallParamFunPropAccess22.invocation).isEqualTo(INVOKE_VIRTUAL);
-        assertThat(funCallParamFunPropAccess22.ownerDescriptorString)
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor;");
-        assertThat(funCallParamFunPropAccess22.identifiers).hasSize(1);
-        assertThat(funCallParamFunPropAccess22.identifiers.getFirst().identifier).isEqualTo("world");
-        assertThat(funCallParamFunPropAccess22.descriptorString()).isEqualTo("Ljava/lang/String;");
-        assertThat(funCallParamFunPropAccess22.typeDescriptorString).isEqualTo("()Ljava/lang/String;");
-        assertThat(funCallParamFunPropAccess22.children).isEmpty();
-
+        parseClassWithPrimaryConstructorCallVerifications(astFile, "OolangPrimaryConstructor");
         print(astFile);
     }
 
@@ -1859,6 +1708,44 @@ public class OolangSemanticAnalyzerTest {
                         }
                         }""");
 
+        parseClassWithPrimaryConstructorCallVerifications(astFile, "OolangPrimaryConstructor2");
+        print(astFile);
+    }
+
+    @Test
+    public void parseClassWithMainFunctionAndNamedConstructorAndInstancePropertyUsage1() {
+        var astFile = astForCode("""
+                package com.example
+                class Example {
+                static fun main(args: Array<String>) {
+                val oolangInstance = new OolangPrimaryConstructor(world = "World!", hello = "Hello, ")
+                System.out.println(oolangInstance.hello + oolangInstance.world)
+                }
+                }""");
+
+        parseClassWithPrimaryConstructorCallVerifications(astFile, "OolangPrimaryConstructor");
+        print(astFile);
+    }
+
+    @Test
+    public void parseClassWithMainFunctionAndNamedConstructorAndInstancePropertyUsage2() {
+        var astFile = astForCodes("""
+                        package com.example
+                        class OolangPrimaryConstructor2(val hello: String, val world: String)"""
+                , """
+                        package com.example
+                        class Example {
+                        static fun main(args: Array<String>) {
+                        val oolangInstance = new OolangPrimaryConstructor2(world = "World!", hello = "Hello, ")
+                        System.out.println(oolangInstance.hello + oolangInstance.world)
+                        }
+                        }""");
+
+        parseClassWithPrimaryConstructorCallVerifications(astFile, "OolangPrimaryConstructor2");
+        print(astFile);
+    }
+
+    private void parseClassWithPrimaryConstructorCallVerifications(AstFile astFile, String primaryConstructorName) {
         var root = astFile.rootElements.getFirst();
         var classBody = (ClassBody) root.children.getFirst();
 
@@ -1866,7 +1753,7 @@ public class OolangSemanticAnalyzerTest {
         var funDeclaration = classBody.children.getLast();
         var codeBlock = (CodeBlock) funDeclaration.children.getLast();
 
-        // statement 1: `val oolangInstance = new OolangPrimaryConstructor2("Hello, ", "World!")`
+        // statement 1: `val oolangInstance = new OolangPrimaryConstructor("Hello, ", "World!")`
         var statement = codeBlock.statements.get(0);
 
         var chainable = (RealExpression) statement.children.getFirst();
@@ -1881,21 +1768,21 @@ public class OolangSemanticAnalyzerTest {
         assertThat(variableValueNew.expressionType).isEqualTo(NEW);
         assertThat(variableValueNew.parent).isEqualTo(variableStoreChainable);
         assertThat(variableValueNew.descriptorString())
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+                .isEqualTo("Lcom/example/" + primaryConstructorName + ";");
 
         var variableValueInstantiation = (RealExpression) variableStoreChainable.content().get(1);
         assertThat(variableValueInstantiation.expressionType).isEqualTo(FUN_CALL);
         assertThat(variableValueInstantiation.parent).isEqualTo(variableStoreChainable);
         assertThat(variableValueInstantiation.type).isNotNull();
         assertThat(variableValueInstantiation.type.description())
-                .isEqualTo("Type(OolangPrimaryConstructor2)");
+                .isEqualTo("Type(" + primaryConstructorName + ")");
         assertThat(variableValueInstantiation.invocation).isEqualTo(INVOKE_SPECIAL);
         assertThat(variableValueInstantiation.ownerDescriptorString)
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+                .isEqualTo("Lcom/example/" + primaryConstructorName + ";");
         assertThat(variableValueInstantiation.identifiers).hasSize(1);
         assertThat(variableValueInstantiation.identifiers.getFirst().identifier).isEqualTo(ConstantDescs.INIT_NAME);
         assertThat(variableValueInstantiation.descriptorString())
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+                .isEqualTo("Lcom/example/" + primaryConstructorName + ";");
         assertThat(variableValueInstantiation.typeDescriptorString)
                 .isEqualTo("(Ljava/lang/String;Ljava/lang/String;)V");
         assertThat(variableValueInstantiation.content()).hasSize(2);
@@ -1922,7 +1809,7 @@ public class OolangSemanticAnalyzerTest {
         assertThat(variableStore.identifiers).hasSize(1);
         assertThat(variableStore.identifiers.getFirst().identifier).isEqualTo("oolangInstance");
         assertThat(variableStore.slot).isEqualTo(0);
-        assertThat(variableStore.descriptorString()).isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+        assertThat(variableStore.descriptorString()).isEqualTo("Lcom/example/" + primaryConstructorName + ";");
         assertThat(variableStore.children).isEmpty();
 
         // statement 2: `System.out.println(oolangInstance.hello + oolangInstance.world)`
@@ -1973,7 +1860,8 @@ public class OolangSemanticAnalyzerTest {
         var loadVariable11 = (RealExpression) funCallParamChainable11.content().getFirst();
         assertThat(loadVariable11.expressionType).isEqualTo(LOAD);
         assertThat(loadVariable11.description()).isEqualTo("Expression(load oolangInstance)");
-        assertThat(loadVariable11.descriptorString()).isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+        assertThat(loadVariable11.descriptorString())
+                .isEqualTo("Lcom/example/" + primaryConstructorName + ";");
         assertThat(loadVariable11.slot).isEqualTo(0);
         assertThat(loadVariable11.content()).isEmpty();
 
@@ -1981,7 +1869,7 @@ public class OolangSemanticAnalyzerTest {
         assertThat(funCallParamFunPropAccess12.expressionType).isEqualTo(FUN_CALL);
         assertThat(funCallParamFunPropAccess12.invocation).isEqualTo(INVOKE_VIRTUAL);
         assertThat(funCallParamFunPropAccess12.ownerDescriptorString)
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+                .isEqualTo("Lcom/example/" + primaryConstructorName + ";");
         assertThat(funCallParamFunPropAccess12.identifiers).hasSize(1);
         assertThat(funCallParamFunPropAccess12.identifiers.getFirst().identifier).isEqualTo("hello");
         assertThat(funCallParamFunPropAccess12.descriptorString()).isEqualTo("Ljava/lang/String;");
@@ -1996,7 +1884,7 @@ public class OolangSemanticAnalyzerTest {
         var loadVariable21 = (RealExpression) funCallParamChainable21.content().getFirst();
         assertThat(loadVariable21.expressionType).isEqualTo(LOAD);
         assertThat(loadVariable21.description()).isEqualTo("Expression(load oolangInstance)");
-        assertThat(loadVariable21.descriptorString()).isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+        assertThat(loadVariable21.descriptorString()).isEqualTo("Lcom/example/" + primaryConstructorName + ";");
         assertThat(loadVariable21.slot).isEqualTo(0);
         assertThat(loadVariable21.content()).isEmpty();
 
@@ -2004,14 +1892,12 @@ public class OolangSemanticAnalyzerTest {
         assertThat(funCallParamFunPropAccess22.expressionType).isEqualTo(FUN_CALL);
         assertThat(funCallParamFunPropAccess22.invocation).isEqualTo(INVOKE_VIRTUAL);
         assertThat(funCallParamFunPropAccess22.ownerDescriptorString)
-                .isEqualTo("Lcom/example/OolangPrimaryConstructor2;");
+                .isEqualTo("Lcom/example/" + primaryConstructorName + ";");
         assertThat(funCallParamFunPropAccess22.identifiers).hasSize(1);
         assertThat(funCallParamFunPropAccess22.identifiers.getFirst().identifier).isEqualTo("world");
         assertThat(funCallParamFunPropAccess22.descriptorString()).isEqualTo("Ljava/lang/String;");
         assertThat(funCallParamFunPropAccess22.typeDescriptorString).isEqualTo("()Ljava/lang/String;");
         assertThat(funCallParamFunPropAccess22.children).isEmpty();
-
-        print(astFile);
     }
 
     /// @return the ast file for the last provided code block.

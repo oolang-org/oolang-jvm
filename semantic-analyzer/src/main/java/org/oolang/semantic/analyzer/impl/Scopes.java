@@ -2,35 +2,36 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.semantic.analyzer;
+package org.oolang.semantic.analyzer.impl;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.oolang.semantic.analyzer.OolangSemanticException;
 import org.oolang.symbol.table.*;
 import org.oolang.symbol.table.BaseFunction.SimpleFunction;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
 
-import static org.oolang.symbol.table.SemanticAnalysisUtils.compatibleParameters;
+import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.compatibleParameters;
 import static org.oolang.symbol.table.TypeResolver.DOUBLE_PRIMITIVE_KLASS;
 import static org.oolang.symbol.table.TypeResolver.LONG_PRIMITIVE_KLASS;
 import static org.oolang.symbol.table.Visibility.HIDDEN;
 
-final class Scopes {
+public final class Scopes {
     private /* lateinit */ Scope currentStaticScope = null;
     private /* lateinit */ Scope currentInstanceScope = null;
 
-    @NonNull Scopes enterStatic() {
+    @NonNull
+    public Scopes enterStatic() {
         final var newScopes = new Scopes();
         newScopes.currentStaticScope = currentStaticScope;
         newScopes.currentInstanceScope = new Scope(/* previous */ null, /* inConstructor */ false);
         return newScopes;
     }
 
-    void pushKlass(final @NonNull OolangKlass oolangKlass) {
+    public void pushKlass(final @NonNull OolangKlass oolangKlass) {
         assert oolangKlass != null;
 
         currentStaticScope = new Scope(currentStaticScope, oolangKlass.properties().staticProperties,
@@ -43,12 +44,12 @@ final class Scopes {
         }
     }
 
-    void popKlass() {
+    public void popKlass() {
         currentStaticScope = currentStaticScope.previous;
         currentInstanceScope = currentInstanceScope.previous;
     }
 
-    void pushFunction(final boolean isStatic, final boolean inConstructor) {
+    public void pushFunction(final boolean isStatic, final boolean inConstructor) {
         if (isStatic) {
             assert !inConstructor;
             currentStaticScope = new Scope(currentStaticScope, /* inConstructor */ false);
@@ -57,7 +58,7 @@ final class Scopes {
         }
     }
 
-    void popFunction(final boolean isStatic) {
+    public void popFunction(final boolean isStatic) {
         if (isStatic) {
             currentStaticScope = currentStaticScope.previous;
         } else {
@@ -65,15 +66,15 @@ final class Scopes {
         }
     }
 
-    boolean inConstructor() {
+    public boolean inConstructor() {
         return currentInstanceScope.inConstructor;
     }
 
-    int putVariable(final @NonNull String name,
-                    final @NonNull ActualType type,
-                    final boolean isFinal,
-                    final boolean isStatic,
-                    final boolean noDuplicate) {
+    public int putVariable(final @NonNull String name,
+                           final @NonNull ActualType type,
+                           final boolean isFinal,
+                           final boolean isStatic,
+                           final boolean noDuplicate) {
         assert name != null;
         assert type != null;
 
@@ -87,7 +88,8 @@ final class Scopes {
                 : currentInstanceScope.putVariable(name, type, isFinal);
     }
 
-    @Nullable ScopeElement resolveVariableOrProperty(final @NonNull String name, final boolean isMutable) {
+    @Nullable
+    public ScopeElement resolveVariableOrProperty(final @NonNull String name, final boolean isMutable) {
         assert name != null;
 
         var variable = resolveVariableOrProperty(name, isMutable, currentInstanceScope);
@@ -140,23 +142,24 @@ final class Scopes {
         };
     }
 
-    @Nullable Function resolveFunction(final @NonNull String name,
-                                       final @NonNull List<@NonNull ActualType> parameterTypes) {
+    @Nullable
+    public MatchingFunction resolveFunction(final @NonNull String name,
+                                            final @NonNull CallParametersResolver callParametersResolver) {
         assert name != null;
-        assert parameterTypes != null;
+        assert callParametersResolver != null;
 
-        var function = resolveFunction(name, parameterTypes, currentInstanceScope);
+        var function = resolveFunction(name, callParametersResolver, currentInstanceScope);
         if (function == null) {
-            function = resolveFunction(name, parameterTypes, currentStaticScope);
+            function = resolveFunction(name, callParametersResolver, currentStaticScope);
         }
         return function;
     }
 
-    private static @Nullable Function resolveFunction(final @NonNull String name,
-                                                      final @NonNull List<@NonNull ActualType> parameterTypes,
-                                                      final @NonNull Scope current) {
+    private static @Nullable MatchingFunction resolveFunction(final @NonNull String name,
+                                                              final @NonNull CallParametersResolver callParametersResolver,
+                                                              final @NonNull Scope current) {
         assert name != null;
-        assert parameterTypes != null;
+        assert callParametersResolver != null;
         assert current != null;
 
         // search limits = funName / funName0. There may be several functions with the same name.
@@ -171,8 +174,9 @@ final class Scopes {
             final var candidateFunctions = scope.functions.subSet(searchFunctionFrom, searchFunctionTo);
             for (final var candidateBaseFunction : candidateFunctions) {
                 final var candidateFunction = (Function) candidateBaseFunction;
-                if (compatibleParameters(candidateFunction, parameterTypes)) {
-                    return candidateFunction;
+                final var matchingFunction = compatibleParameters(candidateFunction, callParametersResolver);
+                if (matchingFunction != null) {
+                    return matchingFunction;
                 }
             }
             scope = scope.previous;
@@ -180,7 +184,7 @@ final class Scopes {
         return null;
     }
 
-    static final class Scope {
+    private static final class Scope {
         private int slot;
         private final @Nullable Scope previous;
         private final boolean inConstructor;
