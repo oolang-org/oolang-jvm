@@ -23,8 +23,7 @@ public final class Scopes {
     private /* lateinit */ Scope currentStaticScope = null;
     private /* lateinit */ Scope currentInstanceScope = null;
 
-    @NonNull
-    public Scopes enterStatic() {
+    public @NonNull Scopes enterStatic() {
         final var newScopes = new Scopes();
         newScopes.currentStaticScope = currentStaticScope;
         newScopes.currentInstanceScope = new Scope(/* previous */ null, /* inConstructor */ false);
@@ -88,8 +87,7 @@ public final class Scopes {
                 : currentInstanceScope.putVariable(name, type, isFinal);
     }
 
-    @Nullable
-    public ScopeElement resolveVariableOrProperty(final @NonNull String name, final boolean isMutable) {
+    public @Nullable ScopeElement resolveVariableOrProperty(final @NonNull String name, final boolean isMutable) {
         assert name != null;
 
         var variable = resolveVariableOrProperty(name, isMutable, currentInstanceScope);
@@ -142,9 +140,8 @@ public final class Scopes {
         };
     }
 
-    @Nullable
-    public MatchingFunction resolveFunction(final @NonNull String name,
-                                            final @NonNull CallParametersResolver callParametersResolver) {
+    public @Nullable MatchingFunction resolveFunction(final @NonNull String name,
+                                                      final @NonNull CallParametersResolver callParametersResolver) {
         assert name != null;
         assert callParametersResolver != null;
 
@@ -155,9 +152,11 @@ public final class Scopes {
         return function;
     }
 
-    private static @Nullable MatchingFunction resolveFunction(final @NonNull String name,
-                                                              final @NonNull CallParametersResolver callParametersResolver,
-                                                              final @NonNull Scope current) {
+    private static @Nullable MatchingFunction resolveFunction(
+            final @NonNull String name,
+            final @NonNull CallParametersResolver callParametersResolver,
+            final @NonNull Scope current
+    ) {
         assert name != null;
         assert callParametersResolver != null;
         assert current != null;
