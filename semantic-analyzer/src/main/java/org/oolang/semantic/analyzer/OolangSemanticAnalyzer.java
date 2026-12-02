@@ -225,13 +225,12 @@ public final class OolangSemanticAnalyzer {
         assert initializedPropAssignments != null;
 
         final var constructorFunction = currentKlass.rawFunctions.get(funIndex);
-        assert !constructorFunction.isAbstract();
-        assert !constructorFunction.isStatic();
+        assert !constructorFunction.isAbstract() && !constructorFunction.isStatic();
 
         // add the "open" inheritance modifier, a constructor cannot be final
         constructorElement.modifiers.add(new ElementModifier(INHERITANCE, "open"));
 
-        scopes.pushFunction(false, true);
+        scopes.pushFunction(/* isStatic */ false, /* inConstructor */ true);
 
         visitParameters(constructorFunction, scopes);
 
@@ -245,7 +244,7 @@ public final class OolangSemanticAnalyzer {
         constructorFunction.type(); // resolve the constructor's type
         constructorElement.descriptorString(currentKlass.descriptorString());
 
-        scopes.popFunction(false);
+        scopes.popFunction(/* isStatic */ false);
     }
 
     private static void visitFunction(final @NonNull RealElement functionElement,
@@ -262,13 +261,13 @@ public final class OolangSemanticAnalyzer {
                 ? scopes.enterStatic() // static function = start a new fresh Scopes
                 : scopes;
         if (!function.isAbstract()) {
-            effectiveScopes.pushFunction(function.isStatic(), false);
+            effectiveScopes.pushFunction(function.isStatic(), /* inConstructor */ false);
         }
 
         visitParameters(function, effectiveScopes);
 
         if (!function.isAbstract()) {
-            // code block is the last child of a non-abstract function
+            // code block or expression is the last child of a non-abstract function
             switch (functionElement.children.getLast()) {
                 case CodeBlock codeBlock -> visitCodeBlock(codeBlock, effectiveScopes, currentKlass);
                 case Expression expression -> {

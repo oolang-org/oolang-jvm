@@ -141,7 +141,7 @@ public final class SymbolTableBuilder {
         final var function = new Function(
                 klass,
                 baseSymbol(funElement, false, true),
-                klass,
+                klass, // for easier semantic analysis, the return type of a constructor is the class it constructs.
                 parameters);
         klass.rawFunctions.addFirst(function); // primary constructor is always the first function in the class body
     }
@@ -198,10 +198,10 @@ public final class SymbolTableBuilder {
         assert element != null;
         assert klass != null;
         assert parameters != null;
-        assert element.identifier != null;
-        assert element.type != null;
 
+        assert element.identifier != null;
         final var paramName = element.identifier.identifier; // a function parameter has a simple identifier
+        assert element.type != null;
         parameters.add(new Parameter(paramName, TypeResolver.getTypeFromAstType(element.type, klass)));
     }
 
