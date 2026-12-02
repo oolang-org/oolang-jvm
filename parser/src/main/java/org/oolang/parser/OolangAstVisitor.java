@@ -124,6 +124,7 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
         if (primaryConstructorCtx != null || classBodyCtx != null) {
             final var classBody = new ClassBody();
 
+            // Note: we include the primary inside the class body to simplify next compilation steps
             if (primaryConstructorCtx != null) {
                 classBody.children.add(visitPrimaryConstructor(primaryConstructorCtx));
             }
