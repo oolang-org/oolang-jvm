@@ -5,9 +5,9 @@
 
 This is the Oolang programming language for the JVM
 * modern & simple syntax
-* no additional std-lib
+* no additional standard library
 * NPE-safety
-* fully compatible with Java
+* **fully** compatible with Java
 
 ```
 package com.example
@@ -26,11 +26,6 @@ class UserService(private val repository: UserRepository) {
   }
 }
 ```
-
-You can read our [draft ideas page](DRAFT_IDEAS.md).
-
-*Contributions are very welcome, simply clone this repo and submit a PR when your fix, new feature, or optimization is
-ready!*
 
 ## Oolang compilation
 Compiling Oolang source code involves 3 stages
@@ -51,6 +46,13 @@ During this phase the AST is enriched with the resolved types, function signatur
 ### Compiler
 The compiler phase transforms the enriched Oolang AST to JVM bytecode using
 [Java Class-File API](https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/classfile/package-summary.html).
+
+## Notes
+
+You can read our [draft ideas page](DRAFT_IDEAS.md).
+
+*Contributions are very welcome, simply clone this repo and submit a PR when your fix, new feature, or optimization is
+ready!*
 
 ## License
 
