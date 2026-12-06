@@ -5,6 +5,7 @@
 package org.oolang.symbol.table;
 
 import org.jspecify.annotations.NonNull;
+import org.oolang.ast.AstType;
 import org.oolang.ast.RealAstType;
 import org.oolang.semantic.analyzer.impl.TypeResolver;
 
@@ -17,7 +18,7 @@ public sealed interface Type permits ActualType, Type.Lazy, Type.Lateinit {
     final class Lazy implements Type {
         private final @NonNull LazyConstant<@NonNull ActualType> lazyType;
 
-        public Lazy(final @NonNull RealAstType astType, final @NonNull OolangKlass oolangKlass) {
+        public Lazy(final @NonNull AstType astType, final @NonNull OolangKlass oolangKlass) {
             assert astType != null;
             assert oolangKlass != null;
 
@@ -25,7 +26,9 @@ public sealed interface Type permits ActualType, Type.Lazy, Type.Lateinit {
                 final var type = TypeResolver.resolveType(astType, oolangKlass, false);
 
                 // type resolution, the compiler will use that descriptor string
-                astType.descriptorString = TypeResolver.getKlassFromType(type).descriptorString();
+                if (astType instanceof RealAstType realAstType) {
+                    realAstType.descriptorString = TypeResolver.getKlassFromType(type).descriptorString();
+                }
 
                 return type;
             });

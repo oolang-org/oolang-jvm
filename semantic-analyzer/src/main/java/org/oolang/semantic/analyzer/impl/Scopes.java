@@ -162,8 +162,8 @@ public final class Scopes {
         assert current != null;
 
         // search limits = funName / funName0. There may be several functions with the same name.
-        final var searchFunctionFrom = new SimpleFunction(name);
-        final var searchFunctionTo = new SimpleFunction(name + "0");
+        final var searchFunctionFrom = new SimpleFunction(name, false);
+        final var searchFunctionTo = new SimpleFunction(name, true);
 
         Scope scope = current;
         while (scope != null) {

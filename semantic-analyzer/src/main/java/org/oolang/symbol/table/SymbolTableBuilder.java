@@ -61,16 +61,28 @@ public final class SymbolTableBuilder {
         assert classElement != null;
         assert klass != null;
 
+        var hasSuperclass = false;
         for (final var child : classElement.children) {
             switch (child) /* of mine */ {
+                // super-class constructor call
+                case RealExpression realExpression -> {
+                    assert realExpression.expressionType == CHAINABLE;
+                    assert realExpression.children.size() == 1;
+                    final var superCall = (RealExpression) realExpression.children.getFirst();
+                    assert superCall.type != null;
+                    klass.rawAncestors.add(new Type.Lazy(superCall.type, klass));
+                    hasSuperclass = true;
+                }
+                // super-interface
                 case RealAstType realAstType -> klass.rawAncestors.add(new Type.Lazy(realAstType, klass));
-                case ClassBody classBody -> visitClassBody(classBody.children, klass);
+                case ClassBody classBody -> visitClassBody(classBody.children, hasSuperclass, klass);
                 default -> throw new IllegalStateException("Unexpected child type: " + child.getClass());
             }
         }
     }
 
     private static void visitClassBody(final @NonNull List<@NonNull RealElement> children,
+                                       final boolean hasSuperclass,
                                        final @NonNull OolangKlass klass) {
         assert children != null;
         assert klass != null;
@@ -108,9 +120,9 @@ public final class SymbolTableBuilder {
         }
 
         // if no explicit constructor was found, we must create a default constructor
-        if (!klass.isInterface() && !hasConstructor && hasInstanceFunOrProp) {
-            // create a public empty default constructor and visit it
-            final var defaultConstructor = new RealElement(CONSTRUCTOR);
+        if (!klass.isInterface() && !hasConstructor && (hasInstanceFunOrProp || hasSuperclass)) {
+            // create a public empty default primary constructor and visit it
+            final var defaultConstructor = new RealElement(PRIMARY_CONSTRUCTOR);
             defaultConstructor.identifier = new SimpleIdentifier(ConstantDescs.INIT_NAME);
             defaultConstructor.children.add(new ConstructorCodeBlock());
             visitPrimaryConstructor(defaultConstructor, children, klass);
@@ -176,8 +188,8 @@ public final class SymbolTableBuilder {
                     if (functionReturnType == null) {
                         // type case (3) :  type can be directly inferred from the expression itself for some cases,
                         // or it will have to be resolved during semantic analysis
-                        final var klassOrNull = TypeResolver.inferKlass(expression);
-                        functionReturnType = (klassOrNull != null) ? klassOrNull : new Type.Lateinit();
+                        final var typeOrNull = TypeResolver.inferType(expression, klass);
+                        functionReturnType = (typeOrNull != null) ? typeOrNull : new Type.Lateinit();
                     }
                 }
                 default -> { // no-op
@@ -231,14 +243,14 @@ public final class SymbolTableBuilder {
         } else {
             // type case (2) :  type can be directly inferred from the expression itself for some cases,
             // or it will have to be resolved during semantic analysis
-            Klass klassOrNull = null;
+            Type typeOrNull = null;
             for (final var child : propertyElement.children) {
                 if (child instanceof RealElement realElement && realElement.elementType == PROPERTY_INITIALIZER) {
-                    klassOrNull = TypeResolver.inferKlass((Expression) realElement.children.getFirst());
+                    typeOrNull = TypeResolver.inferType((Expression) realElement.children.getFirst(), klass);
                     break;
                 }
             }
-            propType = (klassOrNull != null) ? klassOrNull : new Type.Lateinit();
+            propType = (typeOrNull != null) ? typeOrNull : new Type.Lateinit();
         }
 
         final var property = new Property(klass, baseSymbol, propType);
@@ -273,6 +285,7 @@ public final class SymbolTableBuilder {
         assert property != null;
 
         final var getterFunction = new RealElement(FUN);
+        makeProtectedIfNeeded(getterFunction, property);
         getterFunction.identifier = new SimpleIdentifier(property.name());
         getterFunction.hasCustomAttribute = true;
         final var chainableExpression = new RealExpression(CHAINABLE);
@@ -287,6 +300,7 @@ public final class SymbolTableBuilder {
         assert property != null;
 
         final var setterFunction = new RealElement(FUN);
+        makeProtectedIfNeeded(setterFunction, property);
         setterFunction.identifier = new SimpleIdentifier(property.name());
         setterFunction.hasCustomAttribute = true;
 
@@ -299,6 +313,16 @@ public final class SymbolTableBuilder {
         functionBody.statements.add(propAssignment(property.name()));
         setterFunction.children.add(functionBody);
         return setterFunction;
+    }
+
+    private static void makeProtectedIfNeeded(final @NonNull RealElement getterOrSetterFunction,
+                                              final @NonNull Property property) {
+        assert getterOrSetterFunction != null;
+        assert property != null;
+
+        if (property.visibility == Visibility.JAVA_PROTECTED || property.visibility == Visibility.OOLANG_PROTECTED) {
+            getterOrSetterFunction.modifiers.add(new ElementModifier(VISIBILITY, "protected"));
+        }
     }
 
     private static void makeElementPrivate(final @NonNull RealElement propertyElement) {

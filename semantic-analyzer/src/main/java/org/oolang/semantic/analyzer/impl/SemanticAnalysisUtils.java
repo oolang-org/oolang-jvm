@@ -109,7 +109,7 @@ public final class SemanticAnalysisUtils {
 
         return parents.stream()
                 .map(TypeResolver::getKlassFromType)
-                .anyMatch(superType -> superType.descriptorString().equals(otherKlass.descriptorString()));
+                .anyMatch(superType -> superType.isCompatibleWith(otherKlass));
     }
 
     public static @NonNull RealStatement propAssignment(final @NonNull String name) {

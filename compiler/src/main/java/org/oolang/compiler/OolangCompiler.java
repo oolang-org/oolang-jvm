@@ -36,7 +36,7 @@ import static java.lang.System.Logger.Level.DEBUG;
 import static org.oolang.JvmInvocationUtils.*;
 import static org.oolang.OolangUtils.OOLANG_COMPILER_METADATA;
 import static org.oolang.ast.element.RealElement.ElementType.*;
-import static org.oolang.ast.expression.RealExpression.ExpressionType.PROP_ACCESS;
+import static org.oolang.ast.expression.RealExpression.ExpressionType.*;
 import static org.oolang.ast.statement.RealStatement.StatementType.RETURN;
 import static org.oolang.compiler.Descriptors.STRING;
 import static org.oolang.compiler.StringCompilationUtils.stringConcatenation;
@@ -103,7 +103,17 @@ public final class OolangCompiler {
         final var interfaces = new ArrayList<@NonNull ClassDesc>();
         for (final var child : classElement.children) {
             switch (child) /* of mine */ {
-                // this is an interface ancestor
+                // super-class constructor call
+                case RealExpression realExpression -> {
+                    assert realExpression.expressionType == CHAINABLE;
+                    assert realExpression.children.size() == 2;
+                    final var superCall = (RealExpression) realExpression.children.getLast();
+                    assert superCall.expressionType == SUPER_OR_THIS;
+                    String superClassDescriptor = superCall.descriptorString();
+                    assert superClassDescriptor != null;
+                    classBuilder.withSuperclass(ClassDesc.ofDescriptor(superClassDescriptor));
+                }
+                // interface ancestor(s)
                 case AstType astType -> interfaces.add(ClassDesc.ofDescriptor(astType.descriptorString()));
                 case ClassBody classBody -> visitClassBody(classBody, classBuilder);
                 default -> throw new IllegalStateException("Unexpected child type: " + child.getClass());
@@ -351,7 +361,7 @@ public final class OolangCompiler {
             case VARIABLE_STORE -> visitVariableStoreExpression(realExpression, codeBuilder);
             case PROP_ACCESS -> visitPropAccess(realExpression, codeBuilder);
             case PROP_ASSIGNMENT -> visitPropAssignmentExpression(realExpression, codeBuilder);
-            case FUN_CALL -> visitFunCallExpression(realExpression, codeBuilder);
+            case FUN_CALL, SUPER_OR_THIS -> visitFunCallExpression(realExpression, codeBuilder);
             default ->
                     throw new UnsupportedOperationException("Unsupported expression type: " + realExpression.expressionType);
         }

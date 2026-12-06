@@ -170,7 +170,7 @@ public class OolangAstVisitorTest {
     }
 
     @Test
-    public void parseInheritedClass() {
+    public void parseClassThatImplements() {
         var astFile = astForCode("""
                 package com.example
                 import java.io.Serializable
@@ -185,11 +185,45 @@ public class OolangAstVisitorTest {
         assertThat(root.identifier).isNotNull();
         assertThat(root.identifier.identifier).isEqualTo("Example");
         assertThat(root.description()).isEqualTo("Element(class Example)");
-        assertThat(root.children).hasSize(1);
+        assertThat(root.children).hasSize(2);
         var ancestor = (RealAstType) root.children.getFirst();
         assertThat(ancestor.identifier).isNotNull();
         assertThat(((Identifier.SimpleIdentifier) ancestor.identifier).identifier).isEqualTo("Serializable");
         assertThat(ancestor.content()).isEmpty();
+        assertThat(root.children.getLast()).isInstanceOf(ClassBody.class);
+        print(astFile);
+    }
+
+    @Test
+    public void parseClassThatExtends() {
+        var astFile = astForCode("""
+                package com.example
+                class Example : OolangAbstractClass2(42)""");
+        verifyPackage(astFile);
+        assertThat(astFile.imports).isEmpty();
+        var root = astFile.rootElements.getFirst();
+        assertThat(root).isNotNull();
+        assertThat(root.elementType).isEqualTo(CLASS);
+        assertThat(root.identifier).isNotNull();
+        assertThat(root.identifier.identifier).isEqualTo("Example");
+        assertThat(root.description()).isEqualTo("Element(class Example)");
+        assertThat(root.children).hasSize(2);
+        var supercallChainable = (RealExpression) root.children.getFirst();
+        assertThat(supercallChainable.description()).isEqualTo("Expression(chainable)");
+        assertThat(supercallChainable.expressionType).isEqualTo(CHAINABLE);
+        assertThat(supercallChainable.content()).hasSize(1);
+        var superCall = (RealExpression) supercallChainable.content().getFirst();
+        assertThat(superCall.description()).isEqualTo("Expression(super_or_this <init>)");
+        assertThat(superCall.expressionType).isEqualTo(SUPER_OR_THIS);
+        assertThat(superCall.content()).hasSize(1);
+        var funCallParam = (RealExpression) superCall.content().getFirst();
+        assertThat(funCallParam.expressionType).isEqualTo(FUN_CALL_PARAMETER);
+        assertThat(funCallParam.identifiers).isEmpty();
+        assertThat(funCallParam.description()).isEqualTo("Expression(fun_call_parameter)");
+        assertThat(funCallParam.content()).hasSize(1);
+        var funCallParamInt = (ConstantExpression) funCallParam.content().getFirst();
+        assertThat(funCallParamInt.description()).isEqualTo("ConstantExpression(42)");
+        assertThat(root.children.getLast()).isInstanceOf(ClassBody.class);
         print(astFile);
     }
 
@@ -290,7 +324,8 @@ public class OolangAstVisitorTest {
         assertThat(innerClass.identifier).isNotNull();
         assertThat(innerClass.identifier.identifier).isEqualTo("Inner");
         assertThat(innerClass.type).isNull();
-        assertThat(innerClass.children).isEmpty();
+        assertThat(innerClass.children).hasSize(1);
+        assertThat(innerClass.children.getLast()).isInstanceOf(ClassBody.class);
         print(astFile);
     }
 

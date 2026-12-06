@@ -6,13 +6,14 @@ package org.oolang.symbol.table;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.oolang.test.KlassesCacheInterceptor;
 import org.oolang.symbol.table.external.AbstractPrincipalLvll1;
 import org.oolang.symbol.table.external.ClassC;
+import org.oolang.test.KlassesCacheInterceptor;
 
 import java.security.Principal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.resolveKlass;
 import static org.oolang.symbol.table.Klass.ACCESS_INSTANCE;
 
 @ExtendWith(KlassesCacheInterceptor.class)
@@ -29,12 +30,12 @@ public class InheritanceTest {
 
     @Test
     public void isAssignableFromTest() {
-        var klass = new ExistingKlass(PrincipalImpl.class);
-        assertThat(klass.isAssignableFrom(new ExistingKlass(PrincipalImpl.class))).isTrue();
-        assertThat(klass.isAssignableFrom(new ExistingKlass(AbstractPrincipalLvll1.class))).isTrue();
-        assertThat(klass.isAssignableFrom(new ExistingKlass(Comparable.class))).isTrue();
-        assertThat(klass.isAssignableFrom(new ExistingKlass(AbstractPrincipalLvl2.class))).isTrue();
-        assertThat(klass.isAssignableFrom(new ExistingKlass(Principal.class))).isTrue();
+        var klass = resolveKlass(PrincipalImpl.class);
+        assertThat(klass.isAssignableFrom(resolveKlass(PrincipalImpl.class))).isTrue();
+        assertThat(klass.isAssignableFrom(resolveKlass(AbstractPrincipalLvll1.class))).isTrue();
+        assertThat(klass.isAssignableFrom(resolveKlass(Comparable.class))).isTrue();
+        assertThat(klass.isAssignableFrom(resolveKlass(AbstractPrincipalLvl2.class))).isTrue();
+        assertThat(klass.isAssignableFrom(resolveKlass(Principal.class))).isTrue();
     }
 
     @Test

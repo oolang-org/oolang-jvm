@@ -12,8 +12,12 @@ import org.oolang.symbol.table.Function.Parameter;
 import java.lang.constant.ConstantDescs;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 
+import static org.oolang.semantic.analyzer.impl.TypeResolver.PRIMITIVE_WRAPPERS;
 import static org.oolang.symbol.table.FunctionPropertyUtils.*;
 
 
@@ -29,6 +33,33 @@ public final class ExistingKlass extends Klass {
         assert javaClass != null;
 
         this.javaClass = javaClass;
+    }
+
+    @Override
+    public boolean isAssignableFrom(final @NonNull ActualType otherType) {
+        assert otherType != null;
+
+        final var isAssignable = super.isAssignableFrom(otherType);
+        if (!isAssignable && javaClass.isPrimitive()) {
+            // try with the Wrapper class
+            final var wrapperClass = PRIMITIVE_WRAPPERS.get(this);
+            return (wrapperClass != null) && wrapperClass.isAssignableFrom(otherType);
+        }
+        return isAssignable;
+    }
+
+    @Override
+    public boolean isCompatibleWith(final @NonNull Klass otherKlass) {
+        assert otherKlass != null;
+
+        if (!(otherKlass instanceof ExistingKlass that)) return false;
+        final var isCompatible = this == that;
+        if (!isCompatible && javaClass.isPrimitive()) {
+            // try with the Wrapper class
+            final var wrapperClass = PRIMITIVE_WRAPPERS.get(this);
+            return wrapperClass == that;
+        }
+        return isCompatible;
     }
 
     @Override
