@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface AstType extends Ast, TypeDescriptor {
 
-    @Nullable List<@NonNull AstType> parameters();
+    @Nullable List<? extends @NonNull AstType> parameters();
 
     @Nullable List<@NonNull Annotation> annotations();
 

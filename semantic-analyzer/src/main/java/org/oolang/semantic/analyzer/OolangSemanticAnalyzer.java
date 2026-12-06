@@ -29,6 +29,7 @@ import java.util.*;
 import static org.oolang.JvmInvocationUtils.*;
 import static org.oolang.ast.element.ElementModifier.ModifierType.INHERITANCE;
 import static org.oolang.ast.element.RealElement.ElementType.*;
+import static org.oolang.ast.expression.ExpressionUtils.addExpressionToChain;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.*;
 import static org.oolang.ast.statement.RealStatement.StatementType.ASSIGNMENT;
 import static org.oolang.ast.statement.RealStatement.StatementType.RETURN;
@@ -77,16 +78,24 @@ public final class OolangSemanticAnalyzer {
         }
 
         currentKlass.resolveAncestors(); // resolve all ancestors' lazy types
+        RealExpression initCall = null;
         for (final var child : classElement.children) {
-            if (child instanceof ClassBody classBody) {
-                effectiveScopes.pushKlass(currentKlass);
-                visitClassBody(classBody, effectiveScopes, currentKlass);
-                effectiveScopes.popKlass();
+            switch (child) /* of mine */ {
+                // super-class constructor call
+                case RealExpression realExpression -> initCall = realExpression;
+                case ClassBody classBody -> {
+                    effectiveScopes.pushKlass(currentKlass);
+                    visitClassBody(classBody, initCall, effectiveScopes, currentKlass);
+                    effectiveScopes.popKlass();
+                }
+                default -> { // no-op
+                }
             }
         }
     }
 
     private static void visitClassBody(final @NonNull ClassBody classBody,
+                                       final @Nullable RealExpression initCall,
                                        final @NonNull Scopes scopes,
                                        final @NonNull OolangKlass currentKlass) {
         assert classBody != null;
@@ -119,10 +128,15 @@ public final class OolangSemanticAnalyzer {
         }
 
         // complete primary constructor with property assignments
-        if (primaryConstructor != null && !initializedPropAssignments.isEmpty()) {
-            ((ConstructorCodeBlock) primaryConstructor.children.getLast())
-                    .initBlock.statements.addAll(initializedPropAssignments);
-            initializedPropAssignments.clear();
+        if (primaryConstructor != null && (!initializedPropAssignments.isEmpty() || initCall != null)) {
+            final var constructorCodeBlock = (ConstructorCodeBlock) primaryConstructor.children.getLast();
+            if (!initializedPropAssignments.isEmpty()) {
+                constructorCodeBlock.initBlock.statements.addAll(initializedPropAssignments);
+                initializedPropAssignments.clear();
+            }
+            if (initCall != null) {
+                constructorCodeBlock.initCall = initCall;
+            }
         }
 
         // then loop for everything else
@@ -335,24 +349,17 @@ public final class OolangSemanticAnalyzer {
             visitRealStatement(initStatement, scopes, currentKlass);
         }
 
-        if (constructorCodeBlock.initCall != null) {
-            assert constructorCodeBlock.initCall.expressionType == FUN_CALL;
-            visitFunCallExpression(constructorCodeBlock.initCall, scopes, currentKlass, null);
-        } else {
+        if (constructorCodeBlock.initCall == null) {
             // Build an implicit call to no-arg super constructor
             final var chainableExpression = new RealExpression(CHAINABLE);
-            loadThis(chainableExpression, scopes);
-
-            final var implicitSuperConstructorCall = new RealExpression(FUN_CALL);
+            final var implicitSuperConstructorCall = new RealExpression(SUPER_OR_THIS);
             implicitSuperConstructorCall.identifiers.add(new SimpleIdentifier(ConstantDescs.INIT_NAME));
             final var superType = currentKlass.allSuperKlasses().getFirst();
-            implicitSuperConstructorCall.ownerDescriptorString = getKlassFromType(superType).descriptorString();
-            implicitSuperConstructorCall.invocation = INVOKE_SPECIAL;
-            implicitSuperConstructorCall.typeDescriptorString = "()V";
-            chainableExpression.children.add(implicitSuperConstructorCall);
-
+            implicitSuperConstructorCall.type = new LazyAstType(superType);
+            addExpressionToChain(chainableExpression, implicitSuperConstructorCall);
             constructorCodeBlock.initCall = chainableExpression;
         }
+        visitExpression(constructorCodeBlock.initCall, scopes, currentKlass, null);
 
         for (final var postConstructStatement : constructorCodeBlock.postConstructBlock.statements) {
             visitRealStatement(postConstructStatement, scopes, currentKlass);
@@ -481,7 +488,8 @@ public final class OolangSemanticAnalyzer {
             case INDEXING -> visitIndexingExpression(realExpression, scopes, currentKlass, applicableKlass);
             case VARIABLE_OR_PROP_ACCESS ->
                     visitVariableOrPropAccessExpression(realExpression, scopes, currentKlass, applicableKlass);
-            case FUN_CALL -> visitFunCallExpression(realExpression, scopes, currentKlass, applicableKlass);
+            case FUN_CALL, SUPER_OR_THIS ->
+                    visitFunCallExpression(realExpression, scopes, currentKlass, applicableKlass);
             case VARIABLE_OR_PROP_ASSIGNMENT ->
                     visitVariableOrPropAssignment(realExpression, scopes, currentKlass, applicableKlass);
             default -> throw new UnsupportedOperationException("Unsupported expression type: " +
@@ -709,11 +717,15 @@ public final class OolangSemanticAnalyzer {
             // constructor call
             final var callerKlass = getKlassFromType(
                     TypeResolver.resolveType(funCallExpression.type, currentKlass, false));
-            // NEW instruction to allocate memory
-            final var newExpression = new RealExpression(NEW);
-            newExpression.descriptorString(callerKlass.descriptorString());
-            // mutate AST to add NEW expression upfront
-            addNewExpressionInAst(funCallExpression, newExpression);
+            if (funCallExpression.expressionType == SUPER_OR_THIS) {
+                loadThis(funCallExpression, scopes);
+            } else {
+                // NEW instruction to allocate memory
+                final var newExpression = new RealExpression(NEW);
+                newExpression.descriptorString(callerKlass.descriptorString());
+                // mutate AST to add NEW expression upfront
+                addNewExpressionInAst(funCallExpression, newExpression);
+            }
             caller = new Caller(callerKlass, false);
         } else if (funCallExpression.identifiers.size() == 1) {
             // a simple fun call without prefix

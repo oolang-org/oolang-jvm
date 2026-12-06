@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.oolang.ast.AbstractAst;
 import org.oolang.ast.Annotation;
 import org.oolang.ast.Ast;
-import org.oolang.ast.RealAstType;
+import org.oolang.ast.AstType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +20,7 @@ import static org.oolang.ast.Identifier.SimpleIdentifier;
 public non-sealed class RealExpression extends AbstractAst implements Expression.Node {
     public /* lateinit */ ExpressionType expressionType;
     public final @NonNull List<@NonNull SimpleIdentifier> identifiers = new ArrayList<>();
-    public @Nullable RealAstType type = null;
+    public @Nullable AstType type = null;
     public int slot = -1;
     public @Nullable List<@NonNull Annotation> annotations = null;
 
@@ -125,6 +125,7 @@ public non-sealed class RealExpression extends AbstractAst implements Expression
         ///
         /// Note: a constructor invocation is a function call.
         FUN_CALL,
+        SUPER_OR_THIS,
         FUN_CALL_PARAMETER,
 
         NEW,

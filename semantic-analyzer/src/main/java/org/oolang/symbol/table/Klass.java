@@ -56,15 +56,20 @@ public sealed abstract class Klass implements TypeDescriptor.OfField<Klass>, Act
     abstract @NonNull Functions functions();
 
     @Override
-    public final boolean isAssignableFrom(final @NonNull ActualType otherType) {
+    public boolean isAssignableFrom(final @NonNull ActualType otherType) {
         assert otherType != null;
 
         if (!(otherType instanceof Klass otherKlass)) {
             return false;
         }
-        return this.descriptorString().equals(otherKlass.descriptorString())
+        return this.isCompatibleWith(otherKlass)
                 || hasAssignableParent(allSuperKlasses(), otherKlass)
                 || hasAssignableParent(allInterfaces(), otherKlass);
+    }
+
+    public boolean isCompatibleWith(final @NonNull Klass otherKlass) {
+        assert otherKlass != null;
+        return this == otherKlass;
     }
 
     public final @Nullable PropertyOrFunction accessiblePropertyOrFunctionProperty(final @NonNull String name,
@@ -236,8 +241,8 @@ public sealed abstract class Klass implements TypeDescriptor.OfField<Klass>, Act
         assert klass != null;
 
         // search limits = funName / funName0. There may be several functions with the same name.
-        final var searchFunctionFrom = new SimpleFunction(name);
-        final var searchFunctionTo = new BaseFunction.SimpleFunction(name + "0");
+        final var searchFunctionFrom = new SimpleFunction(name, false);
+        final var searchFunctionTo = new SimpleFunction(name, true);
         MatchingFunction matchingFunction = null;
         // search for instance function first
         if ((access & ACCESS_INSTANCE) == ACCESS_INSTANCE) {

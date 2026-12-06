@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.oolang.ast.Annotation;
 import org.oolang.ast.AstInfo;
 import org.oolang.ast.AstType;
-import org.oolang.symbol.table.Klass;
+import org.oolang.symbol.table.ActualType;
 import org.oolang.symbol.table.Type;
 
 import java.util.List;
@@ -17,27 +17,32 @@ import java.util.List;
 @SuppressWarnings("preview")
 public final class LazyAstType implements AstType {
     final @NonNull Type type;
-    private final @NonNull LazyConstant<@NonNull Klass> lazyKlass;
+    private final @NonNull LazyConstant<@NonNull ActualType> lazyActualType;
 
     public LazyAstType(final @NonNull Type type) {
         assert type != null;
 
         this.type = type;
-        this.lazyKlass = LazyConstant.of(() -> TypeResolver.getKlassFromType(TypeResolver.getActualTypeFromType(type)));
+        this.lazyActualType = LazyConstant.of(() -> TypeResolver.getActualTypeFromType(type));
     }
 
-    @NonNull Klass lazyKlass() {
-        return lazyKlass.get();
+    @NonNull ActualType lazyActualType() {
+        return lazyActualType.get();
     }
 
     @Override
     public @NonNull String descriptorString() {
-        return lazyKlass().descriptorString();
+        return TypeResolver.getKlassFromType(lazyActualType.get()).descriptorString();
     }
 
     @Override
-    public @Nullable List<@NonNull AstType> parameters() {
-        throw new UnsupportedOperationException("todo");
+    public @Nullable List<? extends @NonNull AstType> parameters() {
+        if (lazyActualType.get() instanceof ActualType.GenericType genericType) {
+            return genericType.parameters().stream()
+                    .map(LazyAstType::new)
+                    .toList();
+        }
+        return null;
     }
 
     @Override

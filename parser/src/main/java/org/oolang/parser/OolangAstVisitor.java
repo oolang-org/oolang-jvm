@@ -119,27 +119,25 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
             }
         }
 
+        final var classBody = new ClassBody();
+
+        // Note: we include the primary inside the class body to simplify next compilation steps
         final var primaryConstructorCtx = ctx.primaryConstructor();
-        final var classBodyCtx = ctx.classBody();
-        if (primaryConstructorCtx != null || classBodyCtx != null) {
-            final var classBody = new ClassBody();
-
-            // Note: we include the primary inside the class body to simplify next compilation steps
-            if (primaryConstructorCtx != null) {
-                classBody.children.add(visitPrimaryConstructor(primaryConstructorCtx));
-            }
-
-            // ```
-            // LCURL NL* classMemberDeclaration* NL* RCURL
-            // ```
-            if (classBodyCtx != null) {
-                for (final var classMemberDeclarationCtx : classBodyCtx.classMemberDeclaration()) {
-                    classBody.children.add(visitClassMemberDeclaration(classMemberDeclarationCtx));
-                }
-            }
-            clazz.children.add(classBody);
+        if (primaryConstructorCtx != null) {
+            classBody.children.add(visitPrimaryConstructor(primaryConstructorCtx));
         }
 
+        // ```
+        // LCURL NL* classMemberDeclaration* NL* RCURL
+        // ```
+        final var classBodyCtx = ctx.classBody();
+        if (classBodyCtx != null) {
+            for (final var classMemberDeclarationCtx : classBodyCtx.classMemberDeclaration()) {
+                classBody.children.add(visitClassMemberDeclaration(classMemberDeclarationCtx));
+            }
+        }
+
+        clazz.children.add(classBody);
         return addAstInfo(clazz, ctx);
     }
 
@@ -223,11 +221,17 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
 
         final var userTypeCtx = ctx.userType();
         if (userTypeCtx != null) {
-            return visitUserType(userTypeCtx);
+            return addAstInfo(visitUserType(userTypeCtx), ctx);
         }
         final var constructorInvocationCtx = ctx.constructorInvocation();
         if (constructorInvocationCtx != null) {
-            return visitConstructorInvocation(constructorInvocationCtx);
+            final var constructorCallExpression = visitConstructorInvocation(constructorInvocationCtx);
+            constructorCallExpression.expressionType = SUPER_OR_THIS;
+            // Always add a chainable expression as parent to the constructor call,
+            // so we can complete it in the semantic analysis phase
+            final var chainableExpression = new RealExpression(CHAINABLE);
+            addExpressionToChain(chainableExpression, constructorCallExpression);
+            return addAstInfo(chainableExpression, ctx);
         }
         throw new UnsupportedOperationException();
     }
@@ -686,6 +690,7 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
 
         } else if (atomicExpressionCtx.constructorInvocation() != null) {
             final var constructorCallExpression = visitConstructorInvocation(atomicExpressionCtx.constructorInvocation());
+            constructorCallExpression.expressionType = FUN_CALL;
             if (postfixUnarySuffixesCtx.isEmpty()) {
                 // Always add a chainable expression as parent to the constructor call,
                 // so we can complete it in the semantic analysis phase
@@ -783,7 +788,7 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
         assert ctx != null;
 
         // constructor call is a function call
-        final var constructorCall = new RealExpression(FUN_CALL);
+        final var constructorCall = new RealExpression();
         constructorCall.type = visitUserType(ctx.userType());
         constructorCall.identifiers.add(new SimpleIdentifier(ConstantDescs.INIT_NAME));
         // add function call parameters

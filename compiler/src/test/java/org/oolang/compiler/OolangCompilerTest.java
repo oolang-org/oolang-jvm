@@ -1048,6 +1048,189 @@ public class OolangCompilerTest {
         assertThat(barGetterModel.methodTypeSymbol().descriptorString()).isEqualTo("()Ljava/lang/String;");
     }
 
+    @Test
+    public void parseAbstractClassWithPrimaryConstructor() {
+        var astFile = astForCode("""
+                package com.example
+                abstract class OolangAbstractClass(protected val answer: Int)""");
+        var classModel = compileAst(astFile);
+        assertThat(classModel.flags().flags()).containsExactlyInAnyOrder(
+                AccessFlag.PUBLIC,
+                AccessFlag.ABSTRACT
+        );
+        assertThat(classModel.thisClass().asInternalName()).isEqualTo("com/example/OolangAbstractClass");
+        assertThat(classModel.fields()).hasSize(1);
+        var answerField = classModel.fields().getFirst();
+        assertThat(answerField.fieldName().stringValue()).isEqualTo("answer");
+        assertThat(answerField.fieldTypeSymbol().descriptorString()).isEqualTo("I");
+        assertThat(answerField.flags().has(AccessFlag.PRIVATE)).isTrue();
+
+        assertThat(classModel.methods()).hasSize(2);
+
+        var constructorMethodModel = classModel.methods().getFirst();
+        assertThat(constructorMethodModel.flags().flags()).containsExactly(AccessFlag.PUBLIC);
+        assertThat(constructorMethodModel.methodName().stringValue()).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(constructorMethodModel.methodTypeSymbol().descriptorString())
+                .isEqualTo("(I)V");
+        var constructorCodeElements = constructorMethodModel.code().orElseThrow().elementList();
+        assertThat(constructorCodeElements).hasSize(6);
+
+        var constructorExpression1 = (LoadInstruction) constructorCodeElements.get(0);
+        assertThat(constructorExpression1.opcode()).isEqualTo(Opcode.ALOAD_0);
+        assertThat(constructorExpression1.typeKind()).isEqualTo(TypeKind.REFERENCE);
+
+        var constructorExpression2 = (LoadInstruction) constructorCodeElements.get(1);
+        assertThat(constructorExpression2.opcode()).isEqualTo(Opcode.ILOAD_1);
+        assertThat(constructorExpression2.typeKind()).isEqualTo(TypeKind.INT);
+
+        var constructorExpression3 = (FieldInstruction) constructorCodeElements.get(2);
+        assertThat(constructorExpression3.opcode()).isEqualTo(Opcode.PUTFIELD);
+        assertThat(constructorExpression3.name().stringValue()).isEqualTo("answer");
+        assertThat(constructorExpression3.owner().asInternalName())
+                .isEqualTo("com/example/OolangAbstractClass");
+        assertThat(constructorExpression3.typeSymbol().descriptorString()).isEqualTo("I");
+
+        var constructorExpression4 = (LoadInstruction) constructorCodeElements.get(3);
+        assertThat(constructorExpression4.opcode()).isEqualTo(Opcode.ALOAD_0);
+        assertThat(constructorExpression4.typeKind()).isEqualTo(TypeKind.REFERENCE);
+
+        var constructorExpression5 = (InvokeInstruction) constructorCodeElements.get(4);
+        assertThat(constructorExpression5.opcode()).isEqualTo(Opcode.INVOKESPECIAL);
+        assertThat(constructorExpression5.name().stringValue()).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(constructorExpression5.owner().asInternalName()).isEqualTo("java/lang/Object");
+        assertThat(constructorExpression5.typeSymbol().descriptorString()).isEqualTo("()V");
+
+        var constructorExpression6 = (ReturnInstruction) constructorCodeElements.get(5);
+        assertThat(constructorExpression6.opcode()).isEqualTo(Opcode.RETURN);
+        assertThat(constructorExpression6.typeKind()).isEqualTo(TypeKind.VOID);
+
+        var getterModel = classModel.methods().get(1);
+        assertThat(getterModel.flags().flags()).containsExactlyInAnyOrder(
+                AccessFlag.PROTECTED,
+                AccessFlag.FINAL
+        );
+        assertThat(getterModel.methodName().stringValue()).isEqualTo("answer");
+        assertThat(getterModel.methodTypeSymbol().descriptorString()).isEqualTo("()I");
+        var getterMethodCode = getterModel.code().get();
+        var getterCodeElements = getterMethodCode.elementList();
+        assertThat(getterCodeElements).hasSize(3);
+
+        var getterExpression1 = (LoadInstruction) getterCodeElements.get(0);
+        assertThat(getterExpression1.opcode()).isEqualTo(Opcode.ALOAD_0);
+        assertThat(getterExpression1.typeKind()).isEqualTo(TypeKind.REFERENCE);
+
+        var getterExpression2 = (FieldInstruction) getterCodeElements.get(1);
+        assertThat(getterExpression2.opcode()).isEqualTo(Opcode.GETFIELD);
+        assertThat(getterExpression2.name().stringValue()).isEqualTo("answer");
+        assertThat(getterExpression2.owner().asInternalName()).isEqualTo("com/example/OolangAbstractClass");
+        assertThat(getterExpression2.typeSymbol().descriptorString()).isEqualTo("I");
+
+        var getterExpression3 = (ReturnInstruction) getterCodeElements.get(2);
+        assertThat(getterExpression3.opcode()).isEqualTo(Opcode.IRETURN);
+        assertThat(getterExpression3.typeKind()).isEqualTo(TypeKind.INT);
+    }
+
+    @Test
+    public void parseClassThatExtends() {
+        var astFile = astForCode("""
+                package com.example
+                class Example : OolangAbstractClass(42) {
+                  static fun main(args: Array<String>) {
+                    System.out.println(new Example().answer)
+                  }
+                }""");
+        var classModel = compileAst(astFile);
+        assertThat(classModel.flags().flags()).containsExactlyInAnyOrder(
+                AccessFlag.PUBLIC,
+                AccessFlag.FINAL
+        );
+        assertThat(classModel.thisClass().asInternalName()).isEqualTo("com/example/Example");
+        assertThat(classModel.superclass()).hasValueSatisfying(superClass ->
+                assertThat(superClass.asInternalName()).isEqualTo("com/example/OolangAbstractClass"));
+        assertThat(classModel.interfaces()).isEmpty();
+        assertThat(classModel.fields()).isEmpty();
+        assertThat(classModel.methods()).hasSize(2);
+
+        var constructorMethodModel = classModel.methods().getFirst();
+        assertThat(constructorMethodModel.flags().flags()).containsExactly(AccessFlag.PUBLIC);
+        assertThat(constructorMethodModel.methodName().stringValue()).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(constructorMethodModel.methodTypeSymbol().descriptorString())
+                .isEqualTo("()V");
+        var constructorCodeElements = constructorMethodModel.code().orElseThrow().elementList();
+        assertThat(constructorCodeElements).hasSize(4);
+
+        var constructorExpression1 = (LoadInstruction) constructorCodeElements.get(0);
+        assertThat(constructorExpression1.opcode()).isEqualTo(Opcode.ALOAD_0);
+        assertThat(constructorExpression1.typeKind()).isEqualTo(TypeKind.REFERENCE);
+
+        var constructorExpression2 = (ConstantInstruction.ArgumentConstantInstruction) constructorCodeElements.get(1);
+        assertThat(constructorExpression2.opcode()).isEqualTo(Opcode.BIPUSH);
+        assertThat(constructorExpression2.typeKind()).isEqualTo(TypeKind.INT);
+        assertThat(constructorExpression2.constantValue()).isEqualTo(42);
+
+        var constructorExpression5 = (InvokeInstruction) constructorCodeElements.get(2);
+        assertThat(constructorExpression5.opcode()).isEqualTo(Opcode.INVOKESPECIAL);
+        assertThat(constructorExpression5.name().stringValue()).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(constructorExpression5.owner().asInternalName())
+                .isEqualTo("com/example/OolangAbstractClass");
+        assertThat(constructorExpression5.typeSymbol().descriptorString()).isEqualTo("(I)V");
+
+        var constructorExpression6 = (ReturnInstruction) constructorCodeElements.get(3);
+        assertThat(constructorExpression6.opcode()).isEqualTo(Opcode.RETURN);
+        assertThat(constructorExpression6.typeKind()).isEqualTo(TypeKind.VOID);
+
+        var mainMethodModel = classModel.methods().getLast();
+        assertThat(mainMethodModel.flags().flags()).containsExactlyInAnyOrder(
+                AccessFlag.PUBLIC,
+                AccessFlag.STATIC,
+                AccessFlag.FINAL
+        );
+        assertThat(mainMethodModel.methodName().stringValue()).isEqualTo("main");
+        assertThat(mainMethodModel.methodTypeSymbol().descriptorString()).isEqualTo("([Ljava/lang/String;)V");
+        assertThat(mainMethodModel.code()).isPresent();
+        var methodCode = mainMethodModel.code().get();
+        var codeElements = methodCode.elementList();
+        assertThat(codeElements).hasSize(7);
+
+        var expression1 = (FieldInstruction) codeElements.get(0);
+        assertThat(expression1.opcode()).isEqualTo(Opcode.GETSTATIC);
+        assertThat(expression1.name().stringValue()).isEqualTo("out");
+        assertThat(expression1.owner().asInternalName()).isEqualTo("java/lang/System");
+        assertThat(expression1.typeSymbol().descriptorString()).isEqualTo("Ljava/io/PrintStream;");
+
+        var expression2 = (NewObjectInstruction) codeElements.get(1);
+        assertThat(expression2.opcode()).isEqualTo(Opcode.NEW);
+        assertThat(expression2.className().asInternalName())
+                .isEqualTo("com/example/Example");
+
+        var expression3 = (StackInstruction) codeElements.get(2);
+        assertThat(expression3.opcode()).isEqualTo(Opcode.DUP);
+
+        var expression4 = (InvokeInstruction) codeElements.get(3);
+        assertThat(expression4.opcode()).isEqualTo(Opcode.INVOKESPECIAL);
+        assertThat(expression4.name().stringValue()).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(expression4.owner().asInternalName()).isEqualTo("com/example/Example");
+        assertThat(expression4.typeSymbol().descriptorString()).isEqualTo("()V");
+
+        var expression5 = (InvokeInstruction) codeElements.get(4);
+        assertThat(expression5.opcode()).isEqualTo(Opcode.INVOKESPECIAL);
+        assertThat(expression5.name().stringValue()).isEqualTo("answer");
+        assertThat(expression5.owner().asInternalName())
+                .isEqualTo("com/example/OolangAbstractClass");
+        assertThat(expression5.typeSymbol().descriptorString())
+                .isEqualTo("()I");
+
+        var expression6 = (InvokeInstruction) codeElements.get(5);
+        assertThat(expression6.opcode()).isEqualTo(Opcode.INVOKEVIRTUAL);
+        assertThat(expression6.name().stringValue()).isEqualTo("println");
+        assertThat(expression6.owner().asInternalName()).isEqualTo("java/io/PrintStream");
+        assertThat(expression6.typeSymbol().descriptorString()).isEqualTo("(I)V");
+
+        var expression7 = (ReturnInstruction) codeElements.get(6);
+        assertThat(expression7.opcode()).isEqualTo(Opcode.RETURN);
+        assertThat(expression7.typeKind()).isEqualTo(TypeKind.VOID);
+    }
+
     @Test // nothing new here, just to verify the generated class works
     public void parseClassWithPrimaryConstructorCall() {
         var astFile = astForCode("""

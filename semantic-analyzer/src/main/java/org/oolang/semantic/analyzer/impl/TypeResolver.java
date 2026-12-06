@@ -10,6 +10,7 @@ import org.oolang.ast.AstType;
 import org.oolang.ast.RealAstType;
 import org.oolang.ast.expression.ConstantExpression;
 import org.oolang.ast.expression.Expression;
+import org.oolang.ast.expression.RealExpression;
 import org.oolang.semantic.analyzer.OolangSemanticException;
 import org.oolang.symbol.table.*;
 import org.oolang.symbol.table.ActualType.GenericType;
@@ -21,6 +22,7 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.TypeVariable;
 import java.lang.reflect.WildcardType;
 import java.util.Arrays;
+import java.util.Map;
 
 import static org.oolang.ast.Identifier.MultipleIdentifier;
 import static org.oolang.ast.Identifier.SimpleIdentifier;
@@ -169,7 +171,7 @@ public final class TypeResolver {
 
                 yield (isArray) ? klass.arrayType() : klass;
             }
-            case LazyAstType lazyAstType -> lazyAstType.lazyKlass();
+            case LazyAstType lazyAstType -> getKlassFromType(lazyAstType.lazyActualType());
             default -> throw new IllegalStateException("Unexpected AstType: " + astType.getClass());
         };
     }
@@ -204,6 +206,12 @@ public final class TypeResolver {
             }
             case LONG_KLASS_NAME -> {
                 return LONG_PRIMITIVE_KLASS;
+            }
+            case BYTE_KLASS_NAME -> {
+                return BYTE_PRIMITIVE_KLASS;
+            }
+            case SHORT_KLASS_NAME -> {
+                return SHORT_PRIMITIVE_KLASS;
             }
             case FLOAT_KLASS_NAME -> {
                 return FLOAT_PRIMITIVE_KLASS;
@@ -263,7 +271,8 @@ public final class TypeResolver {
         };
     }
 
-    public static @NonNull Type getTypeFromAstType(final @NonNull AstType astType, final @NonNull OolangKlass oolangKlass) {
+    public static @NonNull Type getTypeFromAstType(final @NonNull AstType astType,
+                                                   final @NonNull OolangKlass oolangKlass) {
         assert astType != null;
         assert oolangKlass != null;
 
@@ -274,9 +283,14 @@ public final class TypeResolver {
         };
     }
 
-    public static @Nullable Klass inferKlass(final Expression expression) {
+    public static @Nullable Type inferType(final @NonNull Expression expression,
+                                           final @NonNull OolangKlass oolangKlass) {
+        assert expression != null;
+        assert oolangKlass != null;
         if (expression instanceof ConstantExpression constantExpression) {
             return getKlassFromConstantDesc(constantExpression.value);
+        } else if (expression instanceof RealExpression realExpression && realExpression.type != null) {
+            return new Type.Lazy(realExpression.type, oolangKlass);
         }
         return null;
     }
@@ -310,6 +324,14 @@ public final class TypeResolver {
     public static final @NonNull Klass BOOLEAN_PRIMITIVE_KLASS = initKlass(Boolean.TYPE);
     public static final @NonNull Klass BOOLEAN_WRAPPER_KLASS = initKlass(Boolean.class);
     private static final @NonNull String BOOLEAN_KLASS_NAME = "Boolean";
+    // Byte
+    public static final @NonNull Klass BYTE_PRIMITIVE_KLASS = initKlass(Byte.TYPE);
+    private static final @NonNull Klass BYTE_WRAPPER_KLASS = initKlass(Byte.class);
+    private static final @NonNull String BYTE_KLASS_NAME = "Byte";
+    // Short
+    public static final @NonNull Klass SHORT_PRIMITIVE_KLASS = initKlass(Short.TYPE);
+    private static final @NonNull Klass SHORT_WRAPPER_KLASS = initKlass(Short.class);
+    private static final @NonNull String SHORT_KLASS_NAME = "Short";
     // Int
     public static final @NonNull Klass INT_PRIMITIVE_KLASS = initKlass(Integer.TYPE);
     private static final @NonNull Klass INT_WRAPPER_KLASS = initKlass(Integer.class);
@@ -335,6 +357,16 @@ public final class TypeResolver {
     // Void
     public static final @NonNull Klass VOID_KLASS = initKlass(Void.TYPE);
     private static final @NonNull String VOID_KLASS_NAME = "Void";
+
+    public static final @NonNull Map<@NonNull Klass, @NonNull Klass> PRIMITIVE_WRAPPERS = Map.of(
+            BOOLEAN_PRIMITIVE_KLASS, BOOLEAN_WRAPPER_KLASS,
+            BYTE_PRIMITIVE_KLASS, BYTE_WRAPPER_KLASS,
+            SHORT_PRIMITIVE_KLASS, SHORT_WRAPPER_KLASS,
+            INT_PRIMITIVE_KLASS, INT_WRAPPER_KLASS,
+            LONG_PRIMITIVE_KLASS, LONG_WRAPPER_KLASS,
+            FLOAT_PRIMITIVE_KLASS, FLOAT_WRAPPER_KLASS,
+            DOUBLE_PRIMITIVE_KLASS, DOUBLE_WRAPPER_KLASS
+    );
 
     private static @NonNull Klass initKlass(final @NonNull Class<?> javaClass) {
         assert javaClass != null;

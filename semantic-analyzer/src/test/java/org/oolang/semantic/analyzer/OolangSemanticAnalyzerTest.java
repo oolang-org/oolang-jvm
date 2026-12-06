@@ -39,7 +39,7 @@ import static org.oolang.ast.statement.RealStatement.StatementType.RETURN;
 public class OolangSemanticAnalyzerTest {
 
     @Test
-    public void parseClassThatImplementInterface() {
+    public void parseClassThatImplements() {
         var astFile = astForCode("""
                 package com.example
                 import java.io.Serializable
@@ -48,6 +48,168 @@ public class OolangSemanticAnalyzerTest {
         var interfaceAncestor = (RealAstType) root.children.getFirst();
         assertThat(interfaceAncestor.descriptorString()).isEqualTo("Ljava/io/Serializable;");
         assertThat(interfaceAncestor.content()).isEmpty();
+    }
+
+    @Test
+    public void parseClassThatExtends1() {
+        var astFile = astForCode("""
+                package com.example
+                class Example : OolangAbstractClass(42) {
+                  static fun main(args: Array<String>) {
+                    System.out.println(new Example().answer)
+                  }
+                }""");
+        parseClassThatExtendsVerifications(astFile, "OolangAbstractClass");
+    }
+
+    @Test
+    public void parseClassThatExtends2() {
+        var astFile = astForCodes("""
+                        package com.example
+                        abstract class OolangAbstractClass2(protected val answer: Int)"""
+                , """
+                        package com.example
+                        class Example : OolangAbstractClass2(42) {
+                          static fun main(args: Array<String>) {
+                            System.out.println(new Example().answer)
+                          }
+                        }""");
+        parseClassThatExtendsVerifications(astFile, "OolangAbstractClass2");
+    }
+
+    private void parseClassThatExtendsVerifications(AstFile astFile, String abstractClassName) {
+        var root = astFile.rootElements.getFirst();
+        assertThat(root).isNotNull();
+        assertThat(root.elementType).isEqualTo(CLASS);
+        assertThat(root.identifier).isNotNull();
+        assertThat(root.identifier.identifier).isEqualTo("Example");
+        assertThat(root.description()).isEqualTo("Element(class Example)");
+        assertThat(root.children).hasSize(2);
+
+        var superClassChainable = (RealExpression) root.children.getFirst();
+        assertThat(superClassChainable.expressionType).isEqualTo(CHAINABLE);
+        assertThat(superClassChainable.children).hasSize(2);
+
+        var loadExpression = (RealExpression) superClassChainable.children.getFirst();
+        assertThat(loadExpression.expressionType).isEqualTo(LOAD);
+        assertThat(loadExpression.description()).isEqualTo("Expression(load this)");
+        assertThat(loadExpression.descriptorString()).isEqualTo("Lcom/example/Example;");
+        assertThat(loadExpression.slot).isEqualTo(0);
+        assertThat(loadExpression.content()).isEmpty();
+
+        var superClassCall = (RealExpression) superClassChainable.children.getLast();
+        assertThat(superClassCall.expressionType).isEqualTo(SUPER_OR_THIS);
+        assertThat(superClassCall.type).isNotNull();
+        assertThat(superClassCall.type.description()).isEqualTo("Type(" + abstractClassName + ")");
+
+        var classBody = (ClassBody) root.children.getLast();
+        assertThat(classBody.children).hasSize(2);
+
+        var constructor = classBody.children.getFirst();
+        assertThat(constructor.elementType).isEqualTo(PRIMARY_CONSTRUCTOR);
+        assertThat(constructor.identifier).isNotNull();
+        assertThat(constructor.identifier.identifier).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(constructor.children).hasSize(1);
+
+        var constructorCodeBlock = (ConstructorCodeBlock) constructor.children.getFirst();
+        assertThat(constructorCodeBlock.initBlock.statements).isEmpty();
+
+        var superCallChainable = constructorCodeBlock.initCall;
+        assertThat(superCallChainable.expressionType).isEqualTo(CHAINABLE);
+        assertThat(superCallChainable.content()).hasSize(2);
+
+        loadExpression = (RealExpression) superCallChainable.content().getFirst();
+        assertThat(loadExpression.expressionType).isEqualTo(LOAD);
+        assertThat(loadExpression.description()).isEqualTo("Expression(load this)");
+        assertThat(loadExpression.descriptorString()).isEqualTo("Lcom/example/Example;");
+        assertThat(loadExpression.slot).isEqualTo(0);
+        assertThat(loadExpression.content()).isEmpty();
+
+        var superCall = (RealExpression) superCallChainable.content().getLast();
+        assertThat(superCall.description()).isEqualTo("Expression(super_or_this <init>)");
+        assertThat(superCall.expressionType).isEqualTo(SUPER_OR_THIS);
+        assertThat(superCall.parent).isEqualTo(superCallChainable);
+        assertThat(superCall.invocation).isEqualTo(INVOKE_SPECIAL);
+        assertThat(superCall.ownerDescriptorString)
+                .isEqualTo("Lcom/example/" + abstractClassName + ";");
+        assertThat(superCall.identifiers).hasSize(1);
+        assertThat(superCall.identifiers.getFirst().identifier).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(superCall.typeDescriptorString).isEqualTo("(I)V");
+        assertThat(superCall.content()).hasSize(1);
+
+        var superCallParam = (RealExpression) superCall.content().getFirst();
+        assertThat(superCallParam.expressionType).isEqualTo(FUN_CALL_PARAMETER);
+        assertThat(superCallParam.identifiers).isEmpty();
+        assertThat(superCallParam.description()).isEqualTo("Expression(fun_call_parameter)");
+        assertThat(superCallParam.content()).hasSize(1);
+
+        var funCallParamInt = (ConstantExpression) superCallParam.content().getFirst();
+        assertThat(funCallParamInt.description()).isEqualTo("ConstantExpression(42)");
+
+        var chainable = verifyMainUntilStatementExpression(astFile);
+        assertThat(chainable.expressionType).isEqualTo(CHAINABLE);
+        assertThat(chainable.children).hasSize(2);
+        var propAccess = (RealExpression) chainable.children.getFirst();
+        assertThat(propAccess.expressionType).isEqualTo(PROP_ACCESS);
+        assertThat(propAccess.invocation).isEqualTo(GET_STATIC);
+        assertThat(propAccess.ownerDescriptorString).isEqualTo("Ljava/lang/System;");
+        assertThat(propAccess.identifiers).hasSize(1);
+        assertThat(propAccess.identifiers.getFirst().identifier).isEqualTo("out");
+        assertThat(propAccess.descriptorString()).isEqualTo("Ljava/io/PrintStream;");
+        assertThat(propAccess.children).isEmpty();
+
+        var funCall = (RealExpression) chainable.children.getLast();
+        assertThat(funCall.expressionType).isEqualTo(FUN_CALL);
+        assertThat(funCall.invocation).isEqualTo(INVOKE_VIRTUAL);
+        assertThat(funCall.ownerDescriptorString).isEqualTo("Ljava/io/PrintStream;");
+        assertThat(funCall.identifiers).hasSize(1);
+        assertThat(funCall.identifiers.getFirst().identifier).isEqualTo("println");
+        assertThat(funCall.descriptorString()).isEqualTo("V");
+        assertThat(funCall.typeDescriptorString).isEqualTo("(I)V");
+        assertThat(funCall.children).hasSize(1);
+
+        var funCallParam = (RealExpression) funCall.children.getFirst();
+        assertThat(funCallParam.expressionType).isEqualTo(FUN_CALL_PARAMETER);
+        assertThat(funCallParam.ownerDescriptorString).isNull();
+        assertThat(funCallParam.identifiers).isEmpty();
+        assertThat(funCallParam.typeDescriptorString).isNull();
+        assertThat(funCallParam.children).hasSize(1);
+
+        var funCallParamChainable = (RealExpression) funCallParam.content().getFirst();
+        assertThat(funCallParamChainable.expressionType).isEqualTo(CHAINABLE);
+        assertThat(funCallParamChainable.content()).hasSize(3);
+
+        var funCallParamNew = (RealExpression) funCallParamChainable.content().get(0);
+        assertThat(funCallParamNew.expressionType).isEqualTo(NEW);
+        assertThat(funCallParamNew.parent).isEqualTo(funCallParamChainable);
+        assertThat(funCallParamNew.descriptorString()).isEqualTo("Lcom/example/Example;");
+
+        var funCallParamClassInstantiation = (RealExpression) funCallParamChainable.content().get(1);
+        assertThat(funCallParamClassInstantiation.expressionType).isEqualTo(FUN_CALL);
+        assertThat(funCallParamClassInstantiation.parent).isEqualTo(funCallParamChainable);
+        assertThat(funCallParamClassInstantiation.type).isNotNull();
+        assertThat(funCallParamClassInstantiation.type.description())
+                .isEqualTo("Type(Example)");
+        assertThat(funCallParamClassInstantiation.invocation).isEqualTo(INVOKE_SPECIAL);
+        assertThat(funCallParamClassInstantiation.ownerDescriptorString)
+                .isEqualTo("Lcom/example/Example;");
+        assertThat(funCallParamClassInstantiation.identifiers).hasSize(1);
+        assertThat(funCallParamClassInstantiation.identifiers.getFirst().identifier).isEqualTo(ConstantDescs.INIT_NAME);
+        assertThat(funCallParamClassInstantiation.descriptorString())
+                .isEqualTo("Lcom/example/Example;");
+        assertThat(funCallParamClassInstantiation.typeDescriptorString).isEqualTo("()V");
+        assertThat(funCallParamClassInstantiation.content()).isEmpty();
+
+        var funCallParamFunPropAccess = (RealExpression) funCallParamChainable.content().get(2);
+        assertThat(funCallParamFunPropAccess.expressionType).isEqualTo(FUN_CALL);
+        assertThat(funCallParamFunPropAccess.invocation).isEqualTo(INVOKE_SPECIAL);
+        assertThat(funCallParamFunPropAccess.ownerDescriptorString)
+                .isEqualTo("Lcom/example/" + abstractClassName + ";");
+        assertThat(funCallParamFunPropAccess.identifiers).hasSize(1);
+        assertThat(funCallParamFunPropAccess.identifiers.getFirst().identifier).isEqualTo("answer");
+        assertThat(funCallParamFunPropAccess.descriptorString()).isEqualTo("I");
+        assertThat(funCallParamFunPropAccess.typeDescriptorString).isEqualTo("()I");
+        assertThat(funCallParamFunPropAccess.children).isEmpty();
     }
 
     @Test
@@ -65,7 +227,7 @@ public class OolangSemanticAnalyzerTest {
 
         var defaultConstructor = classBody.children.get(0);
         assertThat(defaultConstructor.type).isNull();
-        assertThat(defaultConstructor.description()).isEqualTo("Element(constructor <init>)");
+        assertThat(defaultConstructor.description()).isEqualTo("Element(primary_constructor <init>)");
 
         var property = classBody.children.get(1);
         assertThat(property.type).isNotNull();
@@ -98,7 +260,7 @@ public class OolangSemanticAnalyzerTest {
 
         var defaultConstructor = classBody.children.get(0);
         assertThat(defaultConstructor.type).isNull();
-        assertThat(defaultConstructor.description()).isEqualTo("Element(constructor <init>)");
+        assertThat(defaultConstructor.description()).isEqualTo("Element(primary_constructor <init>)");
 
         var property = classBody.children.get(1);
         assertThat(property.type).isNotNull();
@@ -130,7 +292,7 @@ public class OolangSemanticAnalyzerTest {
 
         var defaultConstructor = classBody.children.get(0);
         assertThat(defaultConstructor.type).isNull();
-        assertThat(defaultConstructor.description()).isEqualTo("Element(constructor <init>)");
+        assertThat(defaultConstructor.description()).isEqualTo("Element(primary_constructor <init>)");
 
         var property = classBody.children.get(1);
         assertThat(property.type).isNotNull();
@@ -224,7 +386,7 @@ public class OolangSemanticAnalyzerTest {
 
         var defaultConstructor = classBody.children.getFirst();
         assertThat(defaultConstructor.type).isNull();
-        assertThat(defaultConstructor.description()).isEqualTo("Element(constructor <init>)");
+        assertThat(defaultConstructor.description()).isEqualTo("Element(primary_constructor <init>)");
 
         var funDeclaration = classBody.children.getLast();
         assertThat(funDeclaration.type).isNotNull();
@@ -1193,8 +1355,8 @@ public class OolangSemanticAnalyzerTest {
 
     @NonNull CodeBlock verifyMainUntilCodeBlock(AstFile astFile) {
         var root = astFile.rootElements.getFirst();
-        var classBody = (ClassBody) root.children.getFirst();
-        var funDeclaration = classBody.children.getFirst();
+        var classBody = (ClassBody) root.children.getLast();
+        var funDeclaration = classBody.children.getLast();
         assertThat(funDeclaration.type).isNull();
         assertThat(funDeclaration.children).hasSize(2);
         var funParam = (RealElement) funDeclaration.children.getFirst();
@@ -1275,7 +1437,7 @@ public class OolangSemanticAnalyzerTest {
 
         var defaultConstructor = classBody.children.get(0);
         assertThat(defaultConstructor.type).isNull();
-        assertThat(defaultConstructor.description()).isEqualTo("Element(constructor <init>)");
+        assertThat(defaultConstructor.description()).isEqualTo("Element(primary_constructor <init>)");
         assertThat(defaultConstructor.modifiers).hasSize(1);
         assertThat(defaultConstructor.modifiers.getFirst().modifier).isEqualTo("open");
         assertThat(defaultConstructor.children).hasSize(1);
@@ -1321,13 +1483,13 @@ public class OolangSemanticAnalyzerTest {
         assertThat(superCallLoad.content()).isEmpty();
 
         var superFunCall = (RealExpression) superCall.content().getLast();
-        assertThat(superFunCall.expressionType).isEqualTo(FUN_CALL);
-        assertThat(superFunCall.type).isNull();
+        assertThat(superFunCall.expressionType).isEqualTo(SUPER_OR_THIS);
+        assertThat(superFunCall.type).isNotNull();
         assertThat(superFunCall.invocation).isEqualTo(INVOKE_SPECIAL);
         assertThat(superFunCall.ownerDescriptorString).isEqualTo("Ljava/lang/Object;");
         assertThat(superFunCall.identifiers).hasSize(1);
         assertThat(superFunCall.identifiers.getFirst().identifier).isEqualTo(ConstantDescs.INIT_NAME);
-        assertThat(superFunCall.descriptorString()).isNull();
+        assertThat(superFunCall.descriptorString()).isEqualTo("Ljava/lang/Object;");
         assertThat(superFunCall.typeDescriptorString).isEqualTo("()V");
         assertThat(superFunCall.content()).isEmpty();
 
@@ -1363,7 +1525,7 @@ public class OolangSemanticAnalyzerTest {
 
         var defaultConstructor = classBody.children.get(0);
         assertThat(defaultConstructor.type).isNull();
-        assertThat(defaultConstructor.description()).isEqualTo("Element(constructor <init>)");
+        assertThat(defaultConstructor.description()).isEqualTo("Element(primary_constructor <init>)");
         assertThat(defaultConstructor.modifiers).hasSize(1);
         assertThat(defaultConstructor.modifiers.getFirst().modifier).isEqualTo("open");
         assertThat(defaultConstructor.children).hasSize(1);
@@ -1422,13 +1584,13 @@ public class OolangSemanticAnalyzerTest {
         assertThat(superCallLoad.content()).isEmpty();
 
         var superFunCall = (RealExpression) superCall.content().getLast();
-        assertThat(superFunCall.expressionType).isEqualTo(FUN_CALL);
-        assertThat(superFunCall.type).isNull();
+        assertThat(superFunCall.expressionType).isEqualTo(SUPER_OR_THIS);
+        assertThat(superFunCall.type).isNotNull();
         assertThat(superFunCall.invocation).isEqualTo(INVOKE_SPECIAL);
         assertThat(superFunCall.ownerDescriptorString).isEqualTo("Ljava/lang/Object;");
         assertThat(superFunCall.identifiers).hasSize(1);
         assertThat(superFunCall.identifiers.getFirst().identifier).isEqualTo(ConstantDescs.INIT_NAME);
-        assertThat(superFunCall.descriptorString()).isNull();
+        assertThat(superFunCall.descriptorString()).isEqualTo("Ljava/lang/Object;");
         assertThat(superFunCall.typeDescriptorString).isEqualTo("()V");
         assertThat(superFunCall.content()).isEmpty();
 
