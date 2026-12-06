@@ -10,14 +10,14 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /// This Array pseudo-class represents an array type in the Oolang language.
-final class Array extends Klass {
+public final class Array extends Klass {
     private static /* lateinit */ Array INSTANCE;
 
     // only called once by getInstance()
     private Array() {
     }
 
-    static Array getInstance() {
+    public static Array getInstance() {
         if (INSTANCE == null) {
             INSTANCE = new Array();
         }

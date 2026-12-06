@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.oolang.symbol.table.TypeResolver.*;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.*;
 import static org.oolang.symbol.table.Visibility.PUBLIC;
 
 @ExtendWith(KlassesCacheInterceptor.class)

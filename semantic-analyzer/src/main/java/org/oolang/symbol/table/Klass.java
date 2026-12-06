@@ -7,6 +7,7 @@ package org.oolang.symbol.table;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.oolang.semantic.analyzer.impl.MatchingFunction;
+import org.oolang.semantic.analyzer.impl.TypeResolver;
 import org.oolang.symbol.table.BaseFunction.SimpleFunction;
 
 import java.lang.invoke.TypeDescriptor;

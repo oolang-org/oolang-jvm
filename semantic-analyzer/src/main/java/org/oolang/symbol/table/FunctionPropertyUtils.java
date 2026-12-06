@@ -18,7 +18,7 @@ import java.lang.reflect.AccessFlag;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-import static org.oolang.symbol.table.TypeResolver.*;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.*;
 import static org.oolang.symbol.table.Visibility.HIDDEN;
 
 final class FunctionPropertyUtils {

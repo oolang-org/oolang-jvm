@@ -6,7 +6,6 @@ package org.oolang.semantic.analyzer.impl;
 
 import org.jspecify.annotations.NonNull;
 import org.oolang.symbol.table.ActualType;
-import org.oolang.symbol.table.TypeResolver;
 
 @SuppressWarnings("preview")
 public final class Variable implements VariableOrProperty {

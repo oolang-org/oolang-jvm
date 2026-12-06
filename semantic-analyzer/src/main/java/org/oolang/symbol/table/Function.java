@@ -6,6 +6,7 @@ package org.oolang.symbol.table;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.oolang.semantic.analyzer.impl.TypeResolver;
 
 import java.lang.constant.ConstantDescs;
 import java.util.List;

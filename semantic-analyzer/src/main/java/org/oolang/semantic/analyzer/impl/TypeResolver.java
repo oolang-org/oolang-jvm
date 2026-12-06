@@ -2,7 +2,7 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.symbol.table;
+package org.oolang.semantic.analyzer.impl;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -11,6 +11,7 @@ import org.oolang.ast.RealAstType;
 import org.oolang.ast.expression.ConstantExpression;
 import org.oolang.ast.expression.Expression;
 import org.oolang.semantic.analyzer.OolangSemanticException;
+import org.oolang.symbol.table.*;
 import org.oolang.symbol.table.ActualType.GenericType;
 
 import java.lang.constant.ConstantDesc;
@@ -30,7 +31,7 @@ public final class TypeResolver {
     private TypeResolver() {
     }
 
-    static @NonNull ActualType resolveType(final java.lang.reflect.@NonNull Type javaType) {
+    public static @NonNull ActualType resolveType(final java.lang.reflect.@NonNull Type javaType) {
         assert javaType != null;
 
         return switch (javaType) {
@@ -43,7 +44,7 @@ public final class TypeResolver {
         };
     }
 
-    static @NonNull Klass resolveKlass(final @NonNull Class<?> javaClass) {
+    public static @NonNull Klass resolveKlass(final @NonNull Class<?> javaClass) {
         assert javaClass != null;
 
         switch (javaClass.getName()) {
@@ -252,7 +253,7 @@ public final class TypeResolver {
         };
     }
 
-    static @NonNull ActualType getActualTypeFromType(final @NonNull Type type) {
+    public static @NonNull ActualType getActualTypeFromType(final @NonNull Type type) {
         assert type != null;
 
         return switch (type) {
@@ -262,7 +263,7 @@ public final class TypeResolver {
         };
     }
 
-    static @NonNull Type getTypeFromAstType(final @NonNull AstType astType, final @NonNull OolangKlass oolangKlass) {
+    public static @NonNull Type getTypeFromAstType(final @NonNull AstType astType, final @NonNull OolangKlass oolangKlass) {
         assert astType != null;
         assert oolangKlass != null;
 
@@ -273,7 +274,7 @@ public final class TypeResolver {
         };
     }
 
-    static @Nullable Klass inferKlass(final Expression expression) {
+    public static @Nullable Klass inferKlass(final Expression expression) {
         if (expression instanceof ConstantExpression constantExpression) {
             return getKlassFromConstantDesc(constantExpression.value);
         }
@@ -306,8 +307,8 @@ public final class TypeResolver {
     // ---------------------------------------
 
     // Boolean
-    static final @NonNull Klass BOOLEAN_PRIMITIVE_KLASS = initKlass(Boolean.TYPE);
-    static final @NonNull Klass BOOLEAN_WRAPPER_KLASS = initKlass(Boolean.class);
+    public static final @NonNull Klass BOOLEAN_PRIMITIVE_KLASS = initKlass(Boolean.TYPE);
+    public static final @NonNull Klass BOOLEAN_WRAPPER_KLASS = initKlass(Boolean.class);
     private static final @NonNull String BOOLEAN_KLASS_NAME = "Boolean";
     // Int
     public static final @NonNull Klass INT_PRIMITIVE_KLASS = initKlass(Integer.TYPE);
@@ -332,7 +333,7 @@ public final class TypeResolver {
     public static final @NonNull Klass OBJECT_KLASS = initKlass(Object.class);
     private static final @NonNull String OBJECT_KLASS_NAME = "Object";
     // Void
-    static final @NonNull Klass VOID_KLASS = initKlass(Void.TYPE);
+    public static final @NonNull Klass VOID_KLASS = initKlass(Void.TYPE);
     private static final @NonNull String VOID_KLASS_NAME = "Void";
 
     private static @NonNull Klass initKlass(final @NonNull Class<?> javaClass) {

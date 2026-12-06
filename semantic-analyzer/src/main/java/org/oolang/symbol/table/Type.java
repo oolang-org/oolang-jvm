@@ -6,6 +6,7 @@ package org.oolang.symbol.table;
 
 import org.jspecify.annotations.NonNull;
 import org.oolang.ast.RealAstType;
+import org.oolang.semantic.analyzer.impl.TypeResolver;
 
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
@@ -16,7 +17,7 @@ public sealed interface Type permits ActualType, Type.Lazy, Type.Lateinit {
     final class Lazy implements Type {
         private final @NonNull LazyConstant<@NonNull ActualType> lazyType;
 
-        Lazy(final @NonNull RealAstType astType, final @NonNull OolangKlass oolangKlass) {
+        public Lazy(final @NonNull RealAstType astType, final @NonNull OolangKlass oolangKlass) {
             assert astType != null;
             assert oolangKlass != null;
 
@@ -30,7 +31,7 @@ public sealed interface Type permits ActualType, Type.Lazy, Type.Lateinit {
             });
         }
 
-        @NonNull ActualType type() {
+        public @NonNull ActualType type() {
             return lazyType.get();
         }
     }

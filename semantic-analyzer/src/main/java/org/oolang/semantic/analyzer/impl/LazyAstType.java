@@ -2,22 +2,24 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.symbol.table;
+package org.oolang.semantic.analyzer.impl;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.oolang.ast.Annotation;
 import org.oolang.ast.AstInfo;
 import org.oolang.ast.AstType;
+import org.oolang.symbol.table.Klass;
+import org.oolang.symbol.table.Type;
 
 import java.util.List;
 
 @SuppressWarnings("preview")
-final class LazyAstType implements AstType {
+public final class LazyAstType implements AstType {
     final @NonNull Type type;
     private final @NonNull LazyConstant<@NonNull Klass> lazyKlass;
 
-    LazyAstType(final @NonNull Type type) {
+    public LazyAstType(final @NonNull Type type) {
         assert type != null;
 
         this.type = type;
@@ -45,10 +47,7 @@ final class LazyAstType implements AstType {
 
     @Override
     public @NonNull String rawName() {
-        final var sb = new StringBuilder();
-        sb.append(descriptorString());
-        // todo add parameters and nullable ?
-        return sb.toString();
+        return descriptorString(); // todo add parameters and nullable ?
     }
 
     @Override

@@ -5,6 +5,7 @@
 package org.oolang.symbol.table;
 
 import org.jspecify.annotations.NonNull;
+import org.oolang.semantic.analyzer.impl.TypeResolver;
 
 import java.util.List;
 

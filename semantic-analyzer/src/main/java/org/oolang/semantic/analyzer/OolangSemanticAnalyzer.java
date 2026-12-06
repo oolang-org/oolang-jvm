@@ -20,10 +20,7 @@ import org.oolang.ast.expression.RealExpression;
 import org.oolang.ast.statement.CodeBlock;
 import org.oolang.ast.statement.ConstructorCodeBlock;
 import org.oolang.ast.statement.RealStatement;
-import org.oolang.semantic.analyzer.impl.AlreadyVisitedExpression;
-import org.oolang.semantic.analyzer.impl.MatchingFunction;
-import org.oolang.semantic.analyzer.impl.Scopes;
-import org.oolang.semantic.analyzer.impl.Variable;
+import org.oolang.semantic.analyzer.impl.*;
 import org.oolang.symbol.table.*;
 
 import java.lang.constant.ConstantDescs;
@@ -37,7 +34,7 @@ import static org.oolang.ast.statement.RealStatement.StatementType.ASSIGNMENT;
 import static org.oolang.ast.statement.RealStatement.StatementType.RETURN;
 import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.*;
 import static org.oolang.symbol.table.Klass.*;
-import static org.oolang.symbol.table.TypeResolver.*;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.*;
 import static org.oolang.symbol.table.Visibility.PRIVATE;
 
 public final class OolangSemanticAnalyzer {

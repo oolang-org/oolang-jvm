@@ -16,6 +16,8 @@ import org.oolang.ast.expression.Expression;
 import org.oolang.ast.expression.RealExpression;
 import org.oolang.ast.statement.CodeBlock;
 import org.oolang.ast.statement.ConstructorCodeBlock;
+import org.oolang.semantic.analyzer.impl.LazyAstType;
+import org.oolang.semantic.analyzer.impl.TypeResolver;
 import org.oolang.symbol.table.Function.Parameter;
 
 import java.lang.constant.ConstantDescs;
@@ -29,7 +31,7 @@ import static org.oolang.ast.expression.ExpressionUtils.addExpressionToChain;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.CHAINABLE;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.VARIABLE_OR_PROP_ACCESS;
 import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.propAssignment;
-import static org.oolang.symbol.table.TypeResolver.VOID_KLASS;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.VOID_KLASS;
 
 public final class SymbolTableBuilder {
     // un-instantiable

@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.SortedSet;
 
 import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.compatibleParameters;
-import static org.oolang.symbol.table.TypeResolver.DOUBLE_PRIMITIVE_KLASS;
-import static org.oolang.symbol.table.TypeResolver.LONG_PRIMITIVE_KLASS;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.DOUBLE_PRIMITIVE_KLASS;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.LONG_PRIMITIVE_KLASS;
 import static org.oolang.symbol.table.Visibility.HIDDEN;
 
 public final class Scopes {

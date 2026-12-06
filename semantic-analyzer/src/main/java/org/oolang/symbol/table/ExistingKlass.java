@@ -6,6 +6,7 @@ package org.oolang.symbol.table;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.oolang.semantic.analyzer.impl.TypeResolver;
 import org.oolang.symbol.table.Function.Parameter;
 
 import java.lang.constant.ConstantDescs;
@@ -17,14 +18,14 @@ import static org.oolang.symbol.table.FunctionPropertyUtils.*;
 
 
 @SuppressWarnings("preview")
-final class ExistingKlass extends Klass {
+public final class ExistingKlass extends Klass {
     private final @NonNull Class<?> javaClass;
     private final @NonNull LazyConstant<@NonNull Properties> properties =
             LazyConstant.of(this::getProperties);
     private final @NonNull LazyConstant<@NonNull FunctionsAndPropertyCandidates> functions =
             LazyConstant.of(this::getFunctions);
 
-    ExistingKlass(final @NonNull Class<?> javaClass) {
+    public ExistingKlass(final @NonNull Class<?> javaClass) {
         assert javaClass != null;
 
         this.javaClass = javaClass;

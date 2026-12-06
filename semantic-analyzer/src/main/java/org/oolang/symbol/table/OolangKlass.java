@@ -6,13 +6,14 @@ package org.oolang.symbol.table;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.oolang.semantic.analyzer.impl.TypeResolver;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.oolang.symbol.table.TypeResolver.OBJECT_KLASS;
+import static org.oolang.semantic.analyzer.impl.TypeResolver.OBJECT_KLASS;
 import static org.oolang.symbol.table.Visibility.PUBLIC;
 
 @SuppressWarnings("preview")
@@ -37,7 +38,7 @@ public final class OolangKlass extends Klass implements Symbol {
     private final boolean isInterface;
     private final @NonNull String packageName;
     private final @NonNull String fullName;
-    final @NonNull Map<@NonNull String, @NonNull String> imports;
+    public final @NonNull Map<@NonNull String, @NonNull String> imports;
 
     // ------------------------------------------------------------------------------
     // Optional superclass/interfaces | properties | functions | nested/inner classes
