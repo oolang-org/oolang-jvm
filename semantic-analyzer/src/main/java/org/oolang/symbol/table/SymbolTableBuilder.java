@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.oolang.ast.element.ElementModifier.ModifierType.INHERITANCE;
 import static org.oolang.ast.element.ElementModifier.ModifierType.VISIBILITY;
 import static org.oolang.ast.element.RealElement.ElementType.*;
 import static org.oolang.ast.expression.ExpressionUtils.addExpressionToChain;
@@ -46,23 +47,20 @@ public final class SymbolTableBuilder {
 
         final var symbolTable = OolangKlass.createRoot(ast.packageHeader.raw(), imports);
         for (final var element : ast.rootElements) {
-            switch (element.elementType) {
-                case CLASS -> visitClass(element,
-                        symbolTable.addKlass(baseSymbol(element, /* defaultStatic */ true, /* defaultFinal */ true),
-                                /* isInterface */ false));
-                case INTERFACE -> throw new UnsupportedOperationException("interface");
-            }
+            visitClassOrInterface(element, symbolTable.addKlass(
+                    baseSymbol(element, /* defaultStatic */ true, /* defaultFinal */ true),
+                    /* isInterface */ element.elementType == INTERFACE));
         }
         return symbolTable;
     }
 
-    private static void visitClass(final @NonNull RealElement classElement,
-                                   final @NonNull OolangKlass klass) {
-        assert classElement != null;
+    private static void visitClassOrInterface(final @NonNull RealElement classOrInterfaceElement,
+                                              final @NonNull OolangKlass klass) {
+        assert classOrInterfaceElement != null;
         assert klass != null;
 
         var hasSuperclass = false;
-        for (final var child : classElement.children) {
+        for (final var child : classOrInterfaceElement.children) {
             switch (child) /* of mine */ {
                 // super-class constructor call
                 case RealExpression realExpression -> {
@@ -101,7 +99,7 @@ public final class SymbolTableBuilder {
                     visitFunction(child, klass, klass);
                 }
                 case VAL, VAR -> {
-                    final var property = visitProperty(child, children, klass);
+                    final var property = visitProperty(child, children, klass, children.indexOf(child) + 1);
                     if (!property.isStatic()) {
                         hasInstanceFunOrProp = true;
                     }
@@ -112,10 +110,9 @@ public final class SymbolTableBuilder {
                         hasInstanceFunOrProp = true;
                     }
                 }
-                case CLASS -> visitClass(child,
+                case CLASS, INTERFACE -> visitClassOrInterface(child,
                         klass.addKlass(baseSymbol(child, /* defaultStatic */ true, /* defaultFinal */ true),
-                                /* isInterface */ false));
-                case INTERFACE -> throw new UnsupportedOperationException("interface");
+                                /* isInterface */ child.elementType == INTERFACE));
             }
         }
 
@@ -139,13 +136,14 @@ public final class SymbolTableBuilder {
         assert klass != null;
 
         final var parameters = new ArrayList<@NonNull Parameter>();
+        var propertyIndex = 1; // we start with 1, child 0 is this primary constructor
         for (final var child : funElement.children) {
             if (child instanceof RealElement realElement) {
                 switch (realElement.elementType) {
                     case PARAMETER -> addFunctionParameter(realElement, klass, parameters);
                     case VAL, VAR -> {
                         // add both the property and the function parameter
-                        visitProperty(realElement, children, klass);
+                        visitProperty(realElement, children, klass, propertyIndex++);
                         addFunctionParameter(realElement, klass, parameters);
                     }
                 }
@@ -173,7 +171,7 @@ public final class SymbolTableBuilder {
             functionReturnType = returnType;
         } else if (funElement.type != null) {
             // type case (2) : type is explicit in the function declaration
-            functionReturnType = new Type.Lazy((RealAstType) funElement.type, klass);
+            functionReturnType = new Type.Lazy(funElement.type, klass);
         }
 
         final var parameters = new ArrayList<@NonNull Parameter>();
@@ -228,7 +226,8 @@ public final class SymbolTableBuilder {
     /// @return the property
     private static @NonNull Property visitProperty(final @NonNull RealElement propertyElement,
                                                    final @NonNull List<@NonNull RealElement> children,
-                                                   final @NonNull OolangKlass klass) {
+                                                   final @NonNull OolangKlass klass,
+                                                   final int getterIndex) {
         assert propertyElement != null;
         assert children != null;
         assert klass != null;
@@ -239,7 +238,7 @@ public final class SymbolTableBuilder {
         final Type propType;
         // type case (1) : type is explicit in the property declaration
         if (propertyElement.type != null) {
-            propType = new Type.Lazy((RealAstType) propertyElement.type, klass);
+            propType = new Type.Lazy(propertyElement.type, klass);
         } else {
             // type case (2) :  type can be directly inferred from the expression itself for some cases,
             // or it will have to be resolved during semantic analysis
@@ -257,37 +256,47 @@ public final class SymbolTableBuilder {
 
         // if not private and not static, we add a getter function and visit it
         if (!property.isStatic() && property.visibility() != Visibility.PRIVATE) {
-            var getterIndex = children.indexOf(propertyElement) + 1;
-            if (getterIndex == 0) {
-                getterIndex = children.size();
-            }
-            final var getterFunction = buildGetterFunction(property);
+            final var getterFunction = buildGetterFunction(property, klass.isInterface());
             property.getter = visitFunction(getterFunction, klass, propType);
             children.add(getterIndex, getterFunction);
 
             if (!property.isFinal()) {
                 // non-final, also add the setter function and visit it
-                final var setterFunction = buildSetterFunction(property);
+                final var setterFunction = buildSetterFunction(property, klass.isInterface());
                 property.setter = visitFunction(setterFunction, klass, null);
                 children.add(getterIndex + 1, setterFunction);
             }
 
-            // the property becomes private. We do it also in the AST
-            property.visibility = Visibility.PRIVATE;
-            makeElementPrivate(propertyElement);
+            // we must lower the property's visibility, and update the AST
+            if (klass.isInterface()) {
+                property.visibility = Visibility.HIDDEN;
+                // remove the property Element, an Interface only contains functions.
+                if (getterIndex != 0) {
+                    children.remove(getterIndex - 1);
+                }
+            } else {
+                property.visibility = Visibility.PRIVATE;
+                makeElementPrivate(propertyElement);
+            }
         }
 
         klass.rawProperties.put(baseSymbol.name(), property);
         return property;
     }
 
-    private static @NonNull RealElement buildGetterFunction(final @NonNull Property property) {
+    private static @NonNull RealElement buildGetterFunction(final @NonNull Property property,
+                                                            final boolean isInterface) {
         assert property != null;
 
         final var getterFunction = new RealElement(FUN);
-        makeProtectedIfNeeded(getterFunction, property);
         getterFunction.identifier = new SimpleIdentifier(property.name());
         getterFunction.hasCustomAttribute = true;
+
+        if (isInterface) {
+            getterFunction.modifiers.add(new ElementModifier(INHERITANCE, "abstract"));
+            return getterFunction;
+        }
+        makeProtectedIfNeeded(getterFunction, property);
         final var chainableExpression = new RealExpression(CHAINABLE);
         final var propAccessExpression = new RealExpression(VARIABLE_OR_PROP_ACCESS);
         propAccessExpression.identifiers.add(new SimpleIdentifier(property.name()));
@@ -296,19 +305,23 @@ public final class SymbolTableBuilder {
         return getterFunction;
     }
 
-    private static @NonNull RealElement buildSetterFunction(final @NonNull Property property) {
+    private static @NonNull RealElement buildSetterFunction(final @NonNull Property property,
+                                                            final boolean isInterface) {
         assert property != null;
 
         final var setterFunction = new RealElement(FUN);
-        makeProtectedIfNeeded(setterFunction, property);
         setterFunction.identifier = new SimpleIdentifier(property.name());
         setterFunction.hasCustomAttribute = true;
-
         final var funParam = new RealElement(PARAMETER);
         funParam.identifier = setterFunction.identifier; // the function parameter has the same name as the property
         funParam.type = new LazyAstType(property.type);
         setterFunction.children.add(funParam);
 
+        if (isInterface) {
+            setterFunction.modifiers.add(new ElementModifier(INHERITANCE, "abstract"));
+            return setterFunction;
+        }
+        makeProtectedIfNeeded(setterFunction, property);
         final var functionBody = new CodeBlock();
         functionBody.statements.add(propAssignment(property.name()));
         setterFunction.children.add(functionBody);

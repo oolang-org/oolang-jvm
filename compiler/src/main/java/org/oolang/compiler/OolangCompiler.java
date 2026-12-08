@@ -50,6 +50,7 @@ public final class OolangCompiler {
 
     private static final @NonNull String PUBLIC = "public";
     private static final @NonNull String FINAL = "final";
+    private static final @NonNull String ABSTRACT = "abstract";
     private static final @NonNull String OPEN = "open";
 
     static final @NonNull Annotation OVERRIDE_ANNOTATION = Annotation.of(
@@ -78,11 +79,7 @@ public final class OolangCompiler {
             classFile.buildTo(classPath, ClassDesc.ofInternalName(package_ + "/" + className), classBuilder -> {
                 // Add Oolang metadata
                 classBuilder.with(SourceDebugExtensionAttribute.of(OOLANG_COMPILER_METADATA));
-
-                switch (element.elementType) {
-                    case CLASS -> visitClass(element, classBuilder);
-                    case INTERFACE -> throw new UnsupportedOperationException("interface");
-                }
+                visitClassOrInterface(element, classBuilder);
             });
             if (LOGGER.isLoggable(DEBUG)) {
                 LOGGER.log(DEBUG, "Compiled {0} {1} to {2}",
@@ -94,11 +91,20 @@ public final class OolangCompiler {
         }
     }
 
-    private static void visitClass(final @NonNull RealElement classElement, final @NonNull ClassBuilder classBuilder) {
+    private static void visitClassOrInterface(final @NonNull RealElement classElement,
+                                              final @NonNull ClassBuilder classBuilder) {
         assert classElement != null;
         assert classBuilder != null;
 
-        classBuilder.withFlags(computeModifiers(classElement.modifiers, FINAL).getKey());
+        final int modifiers;
+        if (classElement.elementType == INTERFACE) {
+            var interfaceModifiers = computeModifiers(classElement.modifiers, ABSTRACT).getKey();
+            modifiers = interfaceModifiers | AccessFlag.INTERFACE.mask();
+        } else {
+            modifiers = computeModifiers(classElement.modifiers, FINAL).getKey();
+        }
+
+        classBuilder.withFlags(modifiers);
 
         final var interfaces = new ArrayList<@NonNull ClassDesc>();
         for (final var child : classElement.children) {
@@ -141,7 +147,7 @@ public final class OolangCompiler {
                 case CONSTRUCTOR -> visitConstructor(child, classBuilder);
                 case VAL, VAR -> visitProperty(child, classBuilder);
                 case FUN -> visitFunction(child, classBuilder);
-                case CLASS -> visitClass(child, classBuilder);
+                case CLASS -> visitClassOrInterface(child, classBuilder);
                 case INTERFACE -> throw new UnsupportedOperationException();
                 default -> throw new IllegalStateException("Unknown element type: " + child.elementType);
             }
@@ -573,7 +579,7 @@ public final class OolangCompiler {
     private static Map.Entry<Integer, Boolean> computeModifiers(
             final @NonNull List<@NonNull ElementModifier> modifiers,
             final @NonNull String defaultInheritance
-            ) {
+    ) {
         assert modifiers != null;
         assert defaultInheritance != null;
 

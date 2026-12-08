@@ -105,17 +105,16 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
     public @NonNull RealElement visitClassDeclaration(final @NonNull ClassDeclarationContext ctx) {
         assert ctx != null;
 
-        final var clazz = new RealElement(CLASS);
+        final var classOrInterface = new RealElement((ctx.INTERFACE() != null) ? INTERFACE : CLASS);
+        classOrInterface.identifier = visitSimpleIdentifier(ctx.simpleIdentifier());
 
-        clazz.identifier = visitSimpleIdentifier(ctx.simpleIdentifier());
-
-        addModifiersAndAnnotations(ctx.modifiers(), clazz);
+        addModifiersAndAnnotations(ctx.modifiers(), classOrInterface);
 
         // annotatedDelegationSpecifier (NL* COMMA NL* annotatedDelegationSpecifier)*
         final var delegationSpecifiersCtx = ctx.delegationSpecifiers();
         if (delegationSpecifiersCtx != null) {
             for (final var annotatedDelegationSpecifierCtx : delegationSpecifiersCtx.annotatedDelegationSpecifier()) {
-                clazz.children.add(visitAnnotatedDelegationSpecifier(annotatedDelegationSpecifierCtx));
+                classOrInterface.children.add(visitAnnotatedDelegationSpecifier(annotatedDelegationSpecifierCtx));
             }
         }
 
@@ -137,8 +136,8 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
             }
         }
 
-        clazz.children.add(classBody);
-        return addAstInfo(clazz, ctx);
+        classOrInterface.children.add(classBody);
+        return addAstInfo(classOrInterface, ctx);
     }
 
     /// ```
