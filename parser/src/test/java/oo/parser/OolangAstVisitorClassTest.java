@@ -4,11 +4,11 @@
 
 package oo.parser;
 
-import org.antlr.v4.runtime.CharStreams;
-import org.antlr.v4.runtime.CommonTokenStream;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
-import org.oolang.ast.*;
+import org.oolang.ast.AstFile;
+import org.oolang.ast.Identifier;
+import org.oolang.ast.RealAstType;
 import org.oolang.ast.element.ClassBody;
 import org.oolang.ast.element.RealElement;
 import org.oolang.ast.expression.ConstantExpression;
@@ -16,9 +16,6 @@ import org.oolang.ast.expression.RealExpression;
 import org.oolang.ast.statement.CodeBlock;
 import org.oolang.ast.statement.ConstructorCodeBlock;
 import org.oolang.ast.statement.RealStatement;
-import org.oolang.parser.OolangAstVisitor;
-import org.oolang.parser.generated.OolangLexer;
-import org.oolang.parser.generated.OolangParser;
 
 import java.lang.constant.ConstantDescs;
 
@@ -26,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.oolang.ast.element.RealElement.ElementType.*;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.*;
 
-public class OolangAstVisitorTest {
+public class OolangAstVisitorClassTest extends AbstractOolangAstVisitorTest {
     @Test
     public void parseSimplestClass() {
         var astFile = astForCode("""
@@ -921,22 +918,5 @@ public class OolangAstVisitorTest {
         assertThat(root.children).hasSize(1);
         assertThat(root.children.getFirst()).isInstanceOf(ClassBody.class);
         return root;
-    }
-
-    private static AstFile astForCode(String code) {
-        var parser = new OolangParser(new CommonTokenStream(new OolangLexer(CharStreams.fromString(code))));
-        var oolangFile = parser.oolangFile();
-        var visitor = new OolangAstVisitor();
-        return visitor.visitOolangFile(oolangFile);
-    }
-
-    private static void verifyPackage(AstFile astFile) {
-        assertThat(astFile.packageHeader.description()).isEqualTo("PackageHeader(com.example)");
-    }
-
-    private static void print(AstFile astFile) {
-        System.out.println("AstFile:");
-        new AstFileWriter(astFile).write(System.out, true);
-        System.out.println();
     }
 }
