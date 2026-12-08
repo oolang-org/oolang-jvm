@@ -16,7 +16,7 @@ import org.oolang.parser.generated.OolangParser;
 import java.lang.constant.ConstantDescs;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.oolang.semantic.analyzer.OolangSemanticAnalyzerTest.buildImports;
+import static org.oolang.semantic.analyzer.OolangSemanticAnalyzerClassTest.buildImports;
 import static org.oolang.symbol.table.Visibility.*;
 
 @ExtendWith(KlassesCacheInterceptor.class)

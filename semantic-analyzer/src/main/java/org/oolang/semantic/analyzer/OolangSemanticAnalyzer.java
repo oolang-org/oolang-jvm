@@ -34,8 +34,8 @@ import static org.oolang.ast.expression.RealExpression.ExpressionType.*;
 import static org.oolang.ast.statement.RealStatement.StatementType.ASSIGNMENT;
 import static org.oolang.ast.statement.RealStatement.StatementType.RETURN;
 import static org.oolang.semantic.analyzer.impl.SemanticAnalysisUtils.*;
-import static org.oolang.symbol.table.Klass.*;
 import static org.oolang.semantic.analyzer.impl.TypeResolver.*;
+import static org.oolang.symbol.table.Klass.*;
 import static org.oolang.symbol.table.Visibility.PRIVATE;
 
 public final class OolangSemanticAnalyzer {
@@ -54,28 +54,24 @@ public final class OolangSemanticAnalyzer {
             assert symbolTable.klasses != null;
             final var klass = symbolTable.klasses.get(elementName(element));
             assert klass != null;
-            if (klass.isInterface()) {
-                throw new UnsupportedOperationException("interface");
-            } else {
-                visitClass(element, scopes, klass);
-            }
+            visitClassOrInterface(element, scopes, klass);
         }
     }
 
-    private static void visitClass(final @NonNull RealElement classElement,
-                                   final @NonNull Scopes scopes,
-                                   final @NonNull OolangKlass currentKlass) {
+    private static void visitClassOrInterface(final @NonNull RealElement classElement,
+                                              final @NonNull Scopes scopes,
+                                              final @NonNull OolangKlass currentKlass) {
         assert classElement != null;
         assert scopes != null;
         assert currentKlass != null;
 
-        final Scopes effectiveScopes = (currentKlass.isStatic())
-                ? scopes.enterStatic() // static class = start a new fresh Scopes
-                : scopes;
-
         if (classElement.children.isEmpty()) {
             return;
         }
+
+        final Scopes effectiveScopes = (currentKlass.isStatic())
+                ? scopes.enterStatic() // static class or interface = start a new fresh Scopes
+                : scopes;
 
         currentKlass.resolveAncestors(); // resolve all ancestors' lazy types
         RealExpression initCall = null;
@@ -146,11 +142,10 @@ public final class OolangSemanticAnalyzer {
                 case PRIMARY_CONSTRUCTOR, CONSTRUCTOR ->
                         visitConstructor(child, scopes, currentKlass, funIndex++, initializedPropAssignments);
                 case FUN -> visitFunction(child, scopes, currentKlass, funIndex++);
-                case CLASS -> {
+                case CLASS, INTERFACE -> {
                     assert currentKlass.klasses != null;
-                    visitClass(child, scopes, currentKlass.klasses.get(elementName(child)));
+                    visitClassOrInterface(child, scopes, currentKlass.klasses.get(elementName(child)));
                 }
-                case INTERFACE -> throw new UnsupportedOperationException("interface");
             }
         }
     }
@@ -933,7 +928,7 @@ public final class OolangSemanticAnalyzer {
                     .accessiblePropertyOrFunctionProperty(identifier,
                             /* includeProtected */  true,
                             /* includePrivate */ false,
-                            /* setter */ true,
+                            /* setter */ false,
                             /* access */ ACCESS_BOTH);
         }
 
