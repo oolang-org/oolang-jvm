@@ -624,6 +624,8 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
     /// ```
     @Override
     public @NonNull Expression visitMultiplicativeExpression(final @NonNull MultiplicativeExpressionContext ctx) {
+        assert ctx != null;
+
         for (final var typeRhsCtx : ctx.typeRHS()) {
             for (final var prefixUnaryExpressionCtx : typeRhsCtx.prefixUnaryExpression()) {
                 return visitPostfixUnaryExpression(prefixUnaryExpressionCtx.postfixUnaryExpression());
@@ -1020,7 +1022,8 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
     /// (singleAnnotation | multiAnnotations) NL*
     /// ```
     private @Nullable List<@NonNull Annotation> visitAnnotations(
-            final @NonNull List<@NonNull AnnotationContext> annotationsCtx) {
+            final @NonNull List<@NonNull AnnotationContext> annotationsCtx
+    ) {
         assert annotationsCtx != null;
 
         if (annotationsCtx.isEmpty()) {
@@ -1059,6 +1062,8 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
     }
 
     private static Annotation.@NonNull UseSiteTarget toEnumUseSiteTarget(final @NonNull String useSiteTarget) {
+        assert useSiteTarget != null;
+
         // A use-site target is like '@get', we want 'GET'
         final var cleaned = useSiteTarget.substring(1).toUpperCase(Locale.US);
         return Annotation.UseSiteTarget.valueOf(cleaned);
@@ -1084,6 +1089,9 @@ public final class OolangAstVisitor extends OolangParserBaseVisitor<Ast> {
     private <T extends Ast> T addAstInfo(final @NonNull T ast,
                                          final @NonNull ParserRuleContext ctx,
                                          final boolean excludeStopText) {
+        assert ast != null;
+        assert ctx != null;
+
         final var start = new Position(
                 ctx.start.getStartIndex(),
                 ctx.start.getLine(),
