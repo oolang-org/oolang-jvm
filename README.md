@@ -31,7 +31,7 @@ class UserService(private val repository: UserRepository) {
 Compiling Oolang source code involves 3 stages
 1. lexer + parser
 2. semantic analyzer
-3. compiler
+3. bytecode generation
 
 ### Parser
 The lexer and the parser phases (aka syntax analysis) use [ANTLR v4](https://github.com/antlr/antlr4) to parse your
@@ -43,8 +43,8 @@ The semantic analysis phase checks that your syntactically correct Oolang source
 are declared before use, types match, function signatures are respected. \
 During this phase the AST is enriched with the resolved types, function signatures, property and function calls, etc.
 
-### Compiler
-The compiler phase transforms the enriched Oolang AST to JVM bytecode using
+### Bytecode generation
+The bytecode generation phase transforms the enriched Oolang AST to JVM bytecode using
 [Java Class-File API](https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/classfile/package-summary.html).
 
 ## Notes

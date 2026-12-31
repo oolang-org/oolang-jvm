@@ -2,12 +2,13 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.compiler;
+package org.oolang.bytecode.generator.impl;
 
 import org.jspecify.annotations.NonNull;
 import org.oolang.ast.expression.ConstantExpression;
 import org.oolang.ast.expression.Expression;
 import org.oolang.ast.expression.RealExpression;
+import org.oolang.bytecode.generator.OolangBytecodeGenerator;
 
 import java.lang.classfile.CodeBuilder;
 import java.lang.constant.ClassDesc;
@@ -19,9 +20,9 @@ import java.util.StringJoiner;
 
 import static org.oolang.ast.Identifier.SimpleIdentifier;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.FUN_CALL_PARAMETER;
-import static org.oolang.compiler.Descriptors.STRING;
+import static org.oolang.bytecode.generator.impl.Descriptors.STRING;
 
-final class StringCompilationUtils {
+public final class StringCompilationUtils {
     // un-instantiable
     private StringCompilationUtils() {
     }
@@ -41,7 +42,7 @@ final class StringCompilationUtils {
     /// [StringConcatFactory#makeConcatWithConstants].
     ///
     /// @see <a href="https://www.baeldung.com/java-string-concatenation-invoke-dynamic">string-concatenation</a>
-    static void stringConcatenation(final @NonNull List<@NonNull Expression> children,
+    public static void stringConcatenation(final @NonNull List<@NonNull Expression> children,
                                     final @NonNull CodeBuilder codeBuilder) {
         assert children != null;
         assert codeBuilder != null;
@@ -76,6 +77,6 @@ final class StringCompilationUtils {
         dynamicFunctionCall.typeDescriptorString = typeDescriptorBuilder.toString();
         dynamicFunctionCall.bootstrapArgs.add(recipeString.toString());
 
-        OolangCompiler.visitFunCallExpression(dynamicFunctionCall, codeBuilder);
+        OolangBytecodeGenerator.visitFunCallExpression(dynamicFunctionCall, codeBuilder);
     }
 }

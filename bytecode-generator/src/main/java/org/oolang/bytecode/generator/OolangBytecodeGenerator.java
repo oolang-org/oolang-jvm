@@ -2,7 +2,7 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.compiler;
+package org.oolang.bytecode.generator;
 
 import org.jspecify.annotations.NonNull;
 import org.oolang.OolangPropCustomAttribute;
@@ -20,6 +20,7 @@ import org.oolang.ast.statement.CodeBlock;
 import org.oolang.ast.statement.ConstructorCodeBlock;
 import org.oolang.ast.statement.RealStatement;
 import org.oolang.ast.statement.Statement;
+import org.oolang.bytecode.generator.impl.InvokeDynamicExpression;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -38,12 +39,12 @@ import static org.oolang.OolangUtils.OOLANG_COMPILER_METADATA;
 import static org.oolang.ast.element.RealElement.ElementType.*;
 import static org.oolang.ast.expression.RealExpression.ExpressionType.*;
 import static org.oolang.ast.statement.RealStatement.StatementType.RETURN;
-import static org.oolang.compiler.Descriptors.STRING;
-import static org.oolang.compiler.StringCompilationUtils.stringConcatenation;
+import static org.oolang.bytecode.generator.impl.Descriptors.STRING;
+import static org.oolang.bytecode.generator.impl.StringCompilationUtils.stringConcatenation;
 
-public final class OolangCompiler {
+public final class OolangBytecodeGenerator {
     // un-instantiable
-    private OolangCompiler() {
+    private OolangBytecodeGenerator() {
     }
 
     private static final System.Logger LOGGER = System.getLogger("oolang.compiler.OolangCompiler");
@@ -58,10 +59,10 @@ public final class OolangCompiler {
             List.of()  // @Override has no elements
     );
 
-    public static @NonNull Path compile(final @NonNull PackageHeader packageHeader,
-                                        final @NonNull List<@NonNull Import> imports,
-                                        final @NonNull RealElement element,
-                                        final @NonNull Path rootPath) {
+    public static @NonNull Path writeClass(final @NonNull PackageHeader packageHeader,
+                                           final @NonNull List<@NonNull Import> imports,
+                                           final @NonNull RealElement element,
+                                           final @NonNull Path rootPath) {
         Objects.requireNonNull(packageHeader);
         Objects.requireNonNull(imports);
         Objects.requireNonNull(element);
@@ -494,8 +495,8 @@ public final class OolangCompiler {
         }
     }
 
-    static void visitFunCallExpression(final @NonNull RealExpression funCallExpression,
-                                       final @NonNull CodeBuilder codeBuilder) {
+    public static void visitFunCallExpression(final @NonNull RealExpression funCallExpression,
+                                              final @NonNull CodeBuilder codeBuilder) {
         assert funCallExpression != null;
         assert codeBuilder != null;
 
