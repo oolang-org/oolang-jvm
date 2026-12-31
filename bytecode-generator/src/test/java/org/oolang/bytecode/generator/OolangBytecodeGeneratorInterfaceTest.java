@@ -2,7 +2,7 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.compiler;
+package org.oolang.bytecode.generator;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,9 +14,9 @@ import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.reflect.AccessFlag;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.oolang.compiler.OolangCompiler.OVERRIDE_ANNOTATION;
+import static org.oolang.bytecode.generator.OolangBytecodeGenerator.OVERRIDE_ANNOTATION;
 
-public class OolangCompilerInterfaceTest extends AbstractOolangCompilerTest {
+public class OolangBytecodeGeneratorInterfaceTest extends AbstractOolangBytecodeGeneratorTest {
 
     @Test
     public void parseInterfaceThatImplements() {

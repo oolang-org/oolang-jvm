@@ -2,7 +2,7 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.compiler;
+package org.oolang.bytecode.generator;
 
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
@@ -28,13 +28,13 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.oolang.OolangUtils.OOLANG_COMPILER_METADATA;
 
 @ExtendWith(KlassesCacheInterceptor.class)
-public abstract class AbstractOolangCompilerTest {
+public abstract class AbstractOolangBytecodeGeneratorTest {
     @TempDir
     public Path tempDir;
 
     protected @NonNull ClassModel compileAst(AstFile ast) {
         assertThat(ast.rootElements).hasSize(1);
-        var classPath = OolangCompiler.compile(ast.packageHeader, ast.imports, ast.rootElements.getFirst(), tempDir);
+        var classPath = OolangBytecodeGenerator.writeClass(ast.packageHeader, ast.imports, ast.rootElements.getFirst(), tempDir);
         System.out.println("breakpoint here, then execute with");
         System.out.println("java -cp " + classPath.getParent().getParent().getParent() + " com.example.Example");
 

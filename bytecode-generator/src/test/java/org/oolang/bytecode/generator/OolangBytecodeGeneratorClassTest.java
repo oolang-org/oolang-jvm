@@ -2,7 +2,7 @@
  * Copyright (c) 2026-present, Oolang contributors. Use of this source code is governed by the Apache 2.0 license.
  */
 
-package org.oolang.compiler;
+package org.oolang.bytecode.generator;
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
@@ -21,9 +21,9 @@ import java.lang.reflect.AccessFlag;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.oolang.compiler.OolangCompiler.OVERRIDE_ANNOTATION;
+import static org.oolang.bytecode.generator.OolangBytecodeGenerator.OVERRIDE_ANNOTATION;
 
-public class OolangCompilerClassTest extends AbstractOolangCompilerTest {
+public class OolangBytecodeGeneratorClassTest extends AbstractOolangBytecodeGeneratorTest {
     @Test
     public void compileSimplestClass() {
         var astFile = astForCode("""
